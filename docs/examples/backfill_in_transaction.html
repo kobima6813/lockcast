@@ -1,0 +1,92 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>lockcast: DANGEROUS</title><style>
+:root{--bg:#fbfaf7;--card:#fff;--ink:#1d1c1a;--mute:#6b6862;--line:#e6e2da;--ok:#1f7a4d;--bad:#b3261e;--warn:#9a6700;
+--okbg:#e5f3ec;--badbg:#fbe9e7;--warnbg:#fff4d6;--read:#b3261e;--write:#d9822b;--row:#c9a227;--stmt:#4a6fa5;--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+@media (prefers-color-scheme:dark){:root{--bg:#161513;--card:#201f1c;--ink:#ece9e2;--mute:#a09c93;--line:#34322d;--ok:#6fcf97;--bad:#ff8a80;
+--warn:#f2c94c;--okbg:#17301f;--badbg:#3a1a17;--warnbg:#33290d;--read:#ff8a80;--write:#f2a65a;--row:#e2c44d;--stmt:#8fb0de}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+main{max-width:980px;margin:0 auto;padding:20px 16px 48px}h1{font-size:20px;margin:0 0 4px}h2{font-size:16px;margin:0;word-break:break-all}
+.sub{color:var(--mute);font-size:13px}.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px;margin:16px 0}
+.pill{display:inline-block;font-weight:700;font-size:12px;letter-spacing:.04em;padding:3px 10px;border-radius:999px;vertical-align:middle}
+.safe{color:var(--ok);background:var(--okbg)}.dangerous,.fails{color:var(--bad);background:var(--badbg)}
+.head{display:flex;gap:10px;align-items:center;flex-wrap:wrap;justify-content:space-between}
+.lead{font-size:16px;margin:10px 0 2px;font-weight:600}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin:14px 0 4px}
+.kpi{border:1px solid var(--line);border-radius:8px;padding:8px 10px}.kpi b{display:block;font-size:18px}.kpi span{color:var(--mute);font-size:12px}
+.tl{margin:14px 0 6px}.tr{display:grid;grid-template-columns:150px 1fr;gap:8px;align-items:center;margin:5px 0;font-size:12px}
+.tr .lab{color:var(--mute);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.track{position:relative;height:18px;background:var(--line);border-radius:4px;overflow:hidden}
+.seg{position:absolute;top:0;bottom:0;border-right:1px solid var(--card);min-width:2px}.seg.s{background:var(--stmt)}.seg.read{background:var(--read)}
+.seg.write{background:var(--write)}.seg.rowl{background:var(--row)}.seg i{position:absolute;left:4px;top:1px;font-style:normal;color:#fff;font-size:11px;white-space:nowrap}
+.legend{font-size:12px;color:var(--mute);display:flex;gap:14px;flex-wrap:wrap;margin-top:6px}.dot{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:13px;margin-top:8px}th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+th{color:var(--mute);font-weight:600;font-size:12px}
+@media (max-width:640px){table.st,table.st tbody,table.st tr,table.st td{display:block;width:auto}
+table.st tr:first-child{display:none}table.st tr{border-bottom:1px solid var(--line);padding:8px 0}
+table.st td{border:0;padding:2px 0;text-align:left;white-space:normal}
+table.st td:nth-child(1),table.st td:nth-child(2){display:inline-block;margin-right:10px}
+table.st td.q{margin:4px 0}table.st td[data-l]::before{content:attr(data-l) ": ";color:var(--mute);font-size:12px}
+table.st td .sub{display:inline;margin-left:6px}}td.n,th.n{text-align:right;white-space:nowrap}code,pre{font-family:var(--mono);font-size:12.5px}
+pre{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:12px;overflow-x:auto;margin:8px 0 0}
+ul.f{list-style:none;padding:0;margin:10px 0 0}ul.f li{padding:7px 10px;border-radius:6px;margin:5px 0;font-size:13.5px}
+li.danger{background:var(--badbg)}li.warn{background:var(--warnbg)}li.info{background:transparent;border:1px solid var(--line);color:var(--mute)}
+.fix{border-left:4px solid var(--ok);padding-left:12px;margin-top:16px}.fix.no{border-color:var(--warn)}details summary{cursor:pointer;color:var(--mute);font-size:13px;margin-top:8px}
+</style></head><body><main>
+<div class="head"><h1>lockcast report</h1><span class="pill dangerous">DANGEROUS</span></div>
+<div class="sub">Twin of 31.2 MB, 0.3% of production (9.2 GB), measured at 3 sizes in 24 s. Profile taken 2026-11-26T14:14:49+00:00.</div>
+<div class="card">
+<div class="head"><h2>bench/cases/addcol_then_backfill_users_tx.sql</h2><span class="pill dangerous">DANGEROUS</span></div>
+<div class="lead">Reads and writes on public.users wait about 24.1 s (range 18.1 s to 32.2 s).</div>
+<div class="kpis">
+<div class="kpi"><b>24.1 s</b><span>longest stall in production</span></div>
+<div class="kpi"><b>24.1 s</b><span>forecast run time</span></div>
+<div class="kpi"><b>1.2 s</b><span>measured on the twin</span></div>
+<div class="kpi"><b>1.4 GB</b><span>WAL written</span></div>
+</div>
+<div class="tl">
+<div class="tr"><div class="lab">statements</div><div class="track">
+<div class="seg s" style="left:0.00%;width:0.40%" title="ALTER TABLE users ADD COLUMN verified boolean: 0 ms"></div>
+<div class="seg s" style="left:0.00%;width:100.00%" title="UPDATE users SET verified = false: 24.1 s"><i>2</i></div>
+</div></div>
+<div class="tr"><div class="lab" title="public.users">users: reads and writes</div><div class="track"><div class="seg read" style="left:0.00%;width:100.00%" title="public.users: reads and writes wait 24.1 s"><i>24.1 s</i></div></div></div>
+<div class="tr"><div class="lab" title="public.users">users: writes to locked rows</div><div class="track"><div class="seg rowl" style="left:10.00%;width:90.00%" title="public.users: writes to locked rows wait 21.7 s"><i>21.7 s</i></div></div></div>
+<div class="legend"><span><span class="dot" style="background:var(--stmt)"></span>statement running</span><span><span class="dot" style="background:var(--read)"></span>reads and writes wait</span><span><span class="dot" style="background:var(--write)"></span>writes wait</span><span><span class="dot" style="background:var(--row)"></span>locked rows</span><span>scale: 24.1 s of forecast run time</span></div></div>
+<div class="scroll"><table class="st"><tr><th class="n">#</th><th class="n">line</th><th>statement</th><th class="n">on twin</th><th class="n">in production</th><th>locks taken</th></tr>
+<tr><td class="n" data-l="statement">1</td><td class="n" data-l="line">1</td><td class="q"><code>ALTER TABLE users ADD COLUMN verified boolean</code></td><td class="n" data-l="on twin">0 ms</td><td class="n" data-l="in production">0 ms</td><td data-l="locks">ACCESS EXCLUSIVE on users</td></tr>
+<tr><td class="n" data-l="statement">2</td><td class="n" data-l="line">2</td><td class="q"><code>UPDATE users SET verified = false</code></td><td class="n" data-l="on twin">1.2 s</td><td class="n" data-l="in production">24.1 s<div class="sub">18.1 s to 32.2 s</div></td><td data-l="locks">ROW EXCLUSIVE on users</td></tr>
+</table></div>
+<ul class="f">
+<li class="danger">line 1: public.users: reads and writes wait about 24.1 s (range 18.1 s to 32.2 s) under ACCESS EXCLUSIVE, held from statement 1 to 2. Budget 1.0 s.</li>
+<li class="danger">line 2: public.users: 100% of rows (2,000,000) stay row-locked for about 21.7 s (range 16.3 s to 28.9 s); UPDATE and DELETE on those rows wait. Budget 1.0 s.</li>
+<li class="warn">line 1: no lock_timeout is set when ACCESS EXCLUSIVE is requested on public.users: if a long transaction holds the table, the migration waits and every query that conflicts queues behind it. Set lock_timeout and retry.</li>
+<li class="warn">line 1: ACCESS EXCLUSIVE on public.users is taken by statement 1 and kept until the transaction ends at statement 2: 100% of the stall is later statements. Run them in separate transactions.</li>
+<li class="warn">about 1.4 GB of WAL will be written: expect replication lag and extra checkpoints.</li>
+</ul>
+<div class="fix">
+<b>Safe rewrite, proven on the twin.</b> Longest stall 24.1 s -&gt; 1 ms; run time 24.1 s -&gt; 26.5 s; same schema and data.
+<details open><summary>The rewrite</summary><pre>-- lockcast: no-transaction
+-- Generated by lockcast. Each statement commits on its own; run it with your migration
+-- tool&#x27;s &quot;no transaction&quot; option. If a step fails, earlier steps stay applied.
+SET lock_timeout = &#x27;500ms&#x27;;
+
+ALTER TABLE users ADD COLUMN verified boolean;
+
+-- batches of 10,000 keys, each committed: row locks last milliseconds, and no lock is held across the whole backfill
+DO $lockcast$
+DECLARE
+  _lc_lo bigint;
+  _lc_hi bigint;
+  _lc_step bigint := 10000;
+BEGIN
+  SELECT min(id), max(id) INTO _lc_lo, _lc_hi FROM users;
+  WHILE _lc_lo &lt;= _lc_hi LOOP
+    UPDATE users SET verified = FALSE WHERE users.id &gt;= _lc_lo AND users.id &lt; _lc_lo + _lc_step;
+    COMMIT;
+    _lc_lo := _lc_lo + _lc_step;
+  END LOOP;
+END
+$lockcast$;
+</pre></details>
+</div>
+</div>
+<div class="sub" style="margin-top:14px">Locks are the ones Postgres reported on the twin. Times are extrapolated from measurements at several twin sizes and assume the twin host is as fast as production.</div>
+</main></body></html>

@@ -1,0 +1,139 @@
+name: lockcast
+description: Forecast how long a Postgres migration will make production wait, before it is merged.
+branding:
+  icon: lock
+  color: orange
+inputs:
+  files:
+    description: Migration files to check, space separated, in the order they run. Default is the SQL files this pull request adds or changes under `paths`.
+    required: false
+    default: ""
+  paths:
+    description: Git pathspec used to find changed migrations when `files` is empty.
+    required: false
+    default: "migrations"
+  profile:
+    description: Profile file written by `lockcast profile`.
+    required: false
+    default: lockcast.profile.json
+  twin-dsn:
+    description: Scratch Postgres of production's major version (a service container). Never production. Omit for fast no-twin mode.
+    required: false
+    default: ""
+  budget:
+    description: Longest acceptable stall per table.
+    required: false
+    default: 1s
+  tx:
+    description: How your migration tool wraps a file (auto, file or statement).
+    required: false
+    default: auto
+  fail-on:
+    description: dangerous, fails or never.
+    required: false
+    default: dangerous
+  comment:
+    description: Post the report as one pull request comment and keep it updated (needs pull-requests write permission).
+    required: false
+    default: "true"
+  license-key:
+    description: Team license key. Needed on private repositories (public repositories are free). Pass it from a secret; it is checked offline.
+    required: false
+    default: ""
+  python-version:
+    required: false
+    default: "3.12"
+outputs:
+  verdict:
+    description: safe, dangerous, fails, or skipped (private repository without a valid Team license)
+    value: ${{ steps.check.outputs.verdict }}
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-python@v5
+      with:
+        python-version: ${{ inputs.python-version }}
+    - name: Install lockcast
+      shell: bash
+      run: python -m pip install --quiet "$GITHUB_ACTION_PATH"
+    - name: Check migrations
+      id: check
+      shell: bash
+      env:
+        LC_FILES: ${{ inputs.files }}
+        LC_PATHS: ${{ inputs.paths }}
+        LC_PROFILE: ${{ inputs.profile }}
+        LC_BUDGET: ${{ inputs.budget }}
+        LC_TX: ${{ inputs.tx }}
+        LC_FAIL_ON: ${{ inputs.fail-on }}
+        LC_PRIVATE: ${{ github.event.repository.private }}
+        GH_TOKEN: ${{ github.token }}
+        LOCKCAST_LICENSE: ${{ inputs.license-key }}
+        LOCKCAST_TWIN_DSN: ${{ inputs.twin-dsn }}
+      run: |
+        set -uo pipefail
+        # push and schedule events carry no repository.private; ask the API, and treat "unknown" as public
+        if [ -z "$LC_PRIVATE" ] && command -v gh > /dev/null 2>&1; then
+          LC_PRIVATE=$(gh api "repos/$GITHUB_REPOSITORY" --jq '.private' 2> /dev/null || true)
+        fi
+        team=0
+        if lockcast license --feature team > lockcast-license.txt 2>&1; then team=1; fi
+        if [ "$LC_PRIVATE" = "true" ] && [ "$team" = "0" ]; then
+          echo "::warning title=lockcast::This repository is private, and the lockcast Action needs a Team license there. $(tail -n 1 lockcast-license.txt) Nothing was checked. Public repositories are free; the CLI is free everywhere."
+          echo "verdict=skipped" >> "$GITHUB_OUTPUT"
+          exit 0
+        fi
+        files=()
+        if [ -n "$LC_FILES" ]; then
+          # split on any whitespace, so a multi-line `files: |` block works; no glob expansion here
+          set -f; files=($LC_FILES); set +f
+        elif [ -n "${GITHUB_BASE_REF:-}" ]; then
+          if ! git fetch --quiet --depth=1 origin "$GITHUB_BASE_REF"; then
+            echo "::error title=lockcast::could not fetch the base branch '$GITHUB_BASE_REF' to find the changed migrations (use actions/checkout, or pass the files input). Nothing was checked."
+            echo "verdict=error" >> "$GITHUB_OUTPUT"
+            exit 3
+          fi
+          while IFS= read -r f; do files+=("$f"); done < <(git diff --name-only --diff-filter=ACMR "origin/$GITHUB_BASE_REF" HEAD -- "$LC_PATHS" | grep -E '\.sql$' | sort)
+        else
+          echo "::notice title=lockcast::This is not a pull request event, so there is no base branch to compare with. Set the files input to the migrations to check."
+        fi
+        if [ "${#files[@]}" -eq 0 ]; then
+          echo "lockcast: no migration files to check"
+          echo "verdict=safe" >> "$GITHUB_OUTPUT"
+          exit 0
+        fi
+        code=0
+        extra=()
+        if [ -z "${LOCKCAST_TWIN_DSN:-}" ]; then extra+=(--no-twin); fi
+        if [ "$team" = "1" ]; then extra+=(--report sarif=lockcast.sarif); fi
+        lockcast check "${files[@]}" --profile "$LC_PROFILE" --budget "$LC_BUDGET" --tx "$LC_TX" --fail-on "$LC_FAIL_ON" \
+          "${extra[@]}" --report markdown=lockcast-report.md --report json=lockcast-report.json || code=$?
+        verdict=$(python -c "import json; print(json.load(open('lockcast-report.json'))['verdict'])" 2>/dev/null || echo error)
+        echo "verdict=$verdict" >> "$GITHUB_OUTPUT"
+        exit $code
+    - name: Comment on the pull request
+      if: ${{ always() && inputs.comment == 'true' && github.event_name == 'pull_request' && hashFiles('lockcast-report.md') != '' }}
+      shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+        PR: ${{ github.event.pull_request.number }}
+      run: |
+        set -uo pipefail
+        # a comment is a convenience: if it cannot be posted (a fork pull request has a read-only token, or the report is
+        # too long), warn and keep the verdict of the check step as the result
+        if ! command -v gh > /dev/null 2>&1; then
+          echo "::warning title=lockcast::the GitHub CLI (gh) is not installed on this runner, so no pull request comment was posted; the report is in the job summary"
+          exit 0
+        fi
+        body=lockcast-comment.md
+        if [ "$(wc -c < lockcast-report.md)" -gt 60000 ]; then
+          { head -c 60000 lockcast-report.md; printf '\n\n_(report shortened to fit a comment; the full report is in the job summary and the json file)_\n'; } > "$body"
+        else
+          cp lockcast-report.md "$body"
+        fi
+        id=$(gh api "repos/$GITHUB_REPOSITORY/issues/$PR/comments" --paginate --jq '.[] | select(.body | startswith("<!-- lockcast -->")) | .id' 2> /dev/null | head -n 1 || true)
+        if [ -n "$id" ]; then
+          gh api --method PATCH "repos/$GITHUB_REPOSITORY/issues/comments/$id" -F body=@"$body" > /dev/null || echo "::warning title=lockcast::could not update the pull request comment"
+        else
+          gh api --method POST "repos/$GITHUB_REPOSITORY/issues/$PR/comments" -F body=@"$body" > /dev/null || echo "::warning title=lockcast::could not post the pull request comment (fork pull requests have a read-only token)"
+        fi

@@ -1,0 +1,196 @@
+{
+ "model": "M3",
+ "classes": {
+  "_default": {
+   "a": -0.046703526652465716,
+   "b": -0.01756345494356586,
+   "sigma": 0.6625814340761099
+  },
+  "create_index": {
+   "a": 0.02044381668009909,
+   "b": -0.01756345494356586,
+   "sigma": 0.5252148709147768
+  },
+  "unique": {
+   "a": 0.07558845241018008,
+   "b": -0.01756345494356586,
+   "sigma": 0.1768863667036391
+  },
+  "rewrite": {
+   "a": -0.07601015456802657,
+   "b": -0.01756345494356586,
+   "sigma": 0.48634647181181323
+  },
+  "check": {
+   "a": -0.37179184394787657,
+   "b": -0.01756345494356586,
+   "sigma": 0.6625814340761099
+  },
+  "fk_validate": {
+   "a": 0.07259294489569831,
+   "b": -0.01756345494356586,
+   "sigma": 0.7257338936775137
+  },
+  "dml": {
+   "a": -0.13346987093436574,
+   "b": -0.01756345494356586,
+   "sigma": 0.431802931175498
+  },
+  "other": {
+   "a": -0.05410223227033714,
+   "b": -0.01756345494356586,
+   "sigma": 1.335330217860266
+  },
+  "rebuild": {
+   "a": -0.09877914668734881,
+   "b": -0.01756345494356586,
+   "sigma": 0.498229123295042
+  },
+  "mv": {
+   "a": -0.36395018225236103,
+   "b": -0.01756345494356586,
+   "sigma": 0.6625814340761099
+  }
+ },
+ "borderline_band_lo": 0.8,
+ "remeasure_band": 0.8,
+ "remeasure_runs": 3,
+ "physics": {},
+ "fitted_on": [
+  "shop_bloated_pg17",
+  "shop_fresh_pg17_v7",
+  "shop_half_pg17",
+  "v4_holdout_seen",
+  "v5_holdout_seen",
+  "v6_holdout_seen"
+ ],
+ "lodo_mean_within30": 0.791206523095068,
+ "nested_lodo_mean_within30": 0.7726306717018792,
+ "probe": {
+  "ratio": {
+   "check": 2.9204777581451316,
+   "fk": 2.6479986859251667,
+   "not_null": 3.3027093972736363
+  },
+  "n": {
+   "check": 10,
+   "fk": 4,
+   "not_null": 4
+  },
+  "band_lo": 0.2,
+  "band_hi": 5.0,
+  "cap_s": 25.0,
+  "cap_margin": 3.0,
+  "reps": 2,
+  "sigma": 0.3,
+  "detect_fail": false,
+  "rw": {
+   "band_lo": 0.3,
+   "band_hi": 3.0,
+   "cap_margin": 1.5,
+   "reps": 2,
+   "min_ratio": 1.25,
+   "lb_factor": 1.0
+  }
+ },
+ "fullsize": {
+  "band_lo": 0.4,
+  "band_hi": 2.5,
+  "budget_fraction": 0.05,
+  "budget_margin": 0.95,
+  "min_fraction": 0.5,
+  "reps": 3,
+  "max_reps": 7,
+  "spread": 0.15,
+  "k": {
+   "_default": 0.9723,
+   "other": 1.1164,
+   "create_index": 0.9462,
+   "dml": 0.8767,
+   "rewrite": 1.0215,
+   "unique": 1.0387,
+   "rebuild": 0.9218
+  },
+  "sigma": 0.15,
+  "fitted_on": "dev: v5/v6/v8 burned held-out + dev corpus (v9/run/dev/full_*.jsonl), v9/run/fit_full9.py"
+ },
+ "ub": {
+  "z": 1.25,
+  "sigma": {
+   "full": 0.2253,
+   "twin": 0.3238,
+   "probe": 0.3
+  },
+  "fitted_on": "dev: v5/v6/v8 burned held-out + dev corpus (v9/run/dev/full_*.jsonl), v9/run/fit_full9.py",
+  "table": [
+   [
+    0.0,
+    6,
+    2
+   ],
+   [
+    0.25,
+    4,
+    3
+   ],
+   [
+    0.5,
+    2,
+    4
+   ],
+   [
+    0.75,
+    2,
+    5
+   ],
+   [
+    1.0,
+    1,
+    7
+   ],
+   [
+    1.25,
+    0,
+    8
+   ],
+   [
+    1.5,
+    0,
+    10
+   ],
+   [
+    1.75,
+    0,
+    12
+   ],
+   [
+    2.0,
+    0,
+    14
+   ],
+   [
+    2.25,
+    0,
+    15
+   ],
+   [
+    2.5,
+    0,
+    18
+   ],
+   [
+    2.75,
+    0,
+    18
+   ],
+   [
+    3.0,
+    0,
+    18
+   ]
+  ]
+ },
+ "remeasure_rowwrite": true,
+ "remeasure_band2": 0.9,
+ "remeasure_runs2": 3
+}

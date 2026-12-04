@@ -1,0 +1,30 @@
+# Example: .github/workflows/migrations.yml in YOUR repository.
+# The profile (lockcast.profile.json) is committed to the repository, or downloaded in a step
+# before this one. It holds statistics and schema, no rows.
+name: migrations
+on:
+  pull_request:
+    paths: ["migrations/**"]
+permissions:
+  contents: read
+  pull-requests: write
+jobs:
+  lockcast:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16          # the major version production runs
+        env:
+          POSTGRES_PASSWORD: twin
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: kobima6813/lockcast@v0.11.0     # the repository this code is pushed to
+        with:
+          twin-dsn: postgresql://postgres:twin@localhost:5432/postgres
+          paths: migrations
+          budget: 1s

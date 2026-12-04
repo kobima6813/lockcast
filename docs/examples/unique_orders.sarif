@@ -1,0 +1,93 @@
+{
+ "$schema": "https://json.schemastore.org/sarif-2.1.0.json",
+ "version": "2.1.0",
+ "runs": [
+  {
+   "tool": {
+    "driver": {
+     "name": "lockcast",
+     "version": "0.1.0",
+     "rules": [
+      {
+       "id": "lockcast/assumed-unique",
+       "shortDescription": {
+        "text": "Twin data was generated to satisfy a new unique key"
+       }
+      },
+      {
+       "id": "lockcast/blocks",
+       "shortDescription": {
+        "text": "Reads or writes wait longer than the budget"
+       }
+      },
+      {
+       "id": "lockcast/no-lock-timeout",
+       "shortDescription": {
+        "text": "A blocking lock is requested without lock_timeout"
+       }
+      }
+     ]
+    }
+   },
+   "results": [
+    {
+     "ruleId": "lockcast/blocks",
+     "level": "error",
+     "message": {
+      "text": "public.orders: reads and writes wait about 18.4 s (range 13.9 s to 24.3 s) under ACCESS EXCLUSIVE. Budget 1.0 s."
+     },
+     "locations": [
+      {
+       "physicalLocation": {
+        "artifactLocation": {
+         "uri": "bench/cases/unique_orders.sql"
+        },
+        "region": {
+         "startLine": 1
+        }
+       }
+      }
+     ]
+    },
+    {
+     "ruleId": "lockcast/assumed-unique",
+     "level": "note",
+     "message": {
+      "text": "twin rows were generated unique on public.orders(external_ref) because the migration requires it; statistics cannot confirm that production rows are."
+     },
+     "locations": [
+      {
+       "physicalLocation": {
+        "artifactLocation": {
+         "uri": "bench/cases/unique_orders.sql"
+        },
+        "region": {
+         "startLine": 1
+        }
+       }
+      }
+     ]
+    },
+    {
+     "ruleId": "lockcast/no-lock-timeout",
+     "level": "warning",
+     "message": {
+      "text": "no lock_timeout is set when ACCESS EXCLUSIVE is requested on public.orders: if a long transaction holds the table, the migration waits and every query that conflicts queues behind it. Set lock_timeout and retry."
+     },
+     "locations": [
+      {
+       "physicalLocation": {
+        "artifactLocation": {
+         "uri": "bench/cases/unique_orders.sql"
+        },
+        "region": {
+         "startLine": 1
+        }
+       }
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

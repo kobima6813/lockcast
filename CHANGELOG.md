@@ -1,0 +1,74 @@
+# Changelog
+
+All notable changes. Dates are from the development history; no version has been published yet.
+
+## 0.11.0 (2026-12-04) - public release candidate
+
+- Release version. The forecast model is the Part D model from 0.10.6 (unique-order stays experimental and off).
+- Verdict equivalence, frozen 0.10.6 vs this tree: Part A 54/54, Part D 87/87 (fast 65 + heavy 22), ORM 36, Part C 4 of 70.
+- License signing public key embedded in `src/lockcast/license_pubkey.txt` (was `UNSET`). The private key is not in the repository.
+- Seller name Yackov Mozgori. Pricing: Team $149/month, Founders $99/month, Audit $299. Purchase link is a placeholder ("coming soon — open an issue to join the founders list"). Contact is GitHub Issues and Discussions.
+- Postgres 18.7: integration suite 37 passed; A/D sample 9/9 same verdicts as PG 17.
+
+## 0.10.6 (2026-12-03) - first candidate for a public release
+
+- **Fix:** twin integrity. `enc()` in the synthesizer cast long unique strings to `numeric(40,0)` and overflowed, so some
+  twins came out empty and the forecast was too low. A new twin-integrity gate returns `unverified` instead of a verdict
+  when a touched table or a foreign-key parent holds less than 98% of the intended rows.
+- Rehearsal budget scaled by the size of the touched tables (F2); no model override above 10x growth (F3); a strict
+  secondary verdict (F4).
+- **Result:** preregistered Part D, 87 migrations from 12 open-source projects. See [docs/BENCHMARK.md](docs/BENCHMARK.md).
+- README rewritten around Part D; the earlier 88-case benchmark moved to `docs/archive/`; the 98% figure from Part A is
+  withdrawn (inflated by the empty-twin bug).
+- `pyproject.toml` version aligned with the code (was 0.10.5).
+- **Fixes found while preparing the release**:
+  the package did not import on Python 3.10/3.11 and every twin check crashed on Python 3.12 and older; no-twin mode
+  under-estimated index builds, called syntax errors SAFE, and missed tables written in capitals; a usage error exited 2
+  (= "migration fails"), now 3; SIGTERM left scratch databases on the twin server, now cleaned up; concurrent runs on
+  one twin server broke each other; partitioned tables were loaded twice into the twin; files after a failing file were
+  reported SAFE; UTF-8 BOM, NUL bytes and unterminated strings are handled; the GitHub Action handles multi-line `files`, a failed base fetch,
+  renamed files and a failing comment step.
+- **The forecast model is the one that passed Part D.** A change that made the twin's unique text keys follow production's
+  order (it raised unique-index forecasts by about 10% to 25%) was tried during release preparation and **removed from
+  the default path**: it was never validated against Part D and it flagged safe cases that the validated model did not.
+  It stays behind `--experimental-unique-order` (or `LOCKCAST_EXPERIMENTAL_UNIQUE_ORDER=1`), off by default, unvalidated.
+  Verdict equivalence with the frozen Part D build was re-checked: see docs/BENCHMARK.md.
+- New: `lockcast cleanup` and automatic reaping of scratch databases left behind by a `kill -9`, a crash or a lost CI
+  runner. Every twin and working copy carries an owner mark (host, pid, process start time); `check` drops, on its own,
+  only those whose owner is dead on this host (or older than 24 h from another host). Kept twins (`--keep-twin`) and
+  databases without a mark are never removed unless you pass `--kept` / `--unmarked` to `cleanup --yes`.
+- Ctrl-C and SIGTERM during `lockcast profile` (pg_dump) leave no partial profile file; Ctrl-C exits 130.
+- The GitHub Action was run for real with `act` and Docker (5 scenarios). Found and fixed: a
+  misleading warning when the runner has no `gh`.
+- A non-superuser `CREATEDB` role failed the whole check on Postgres 17+: `CHECKPOINT` now needs `pg_checkpoint`,
+  and the error was mis-explained as "needs CREATEDB". The checkpoint is skipped when the role cannot run it.
+- `lockcast profile` on a `SQL_ASCII` database crashed (`TypeError: cannot use a string pattern on a bytes-like object`
+  and table keys like `b'public'.b'orders'`). Catalog bytes are now decoded.
+- CLI: `--repeats 0`, `--twin-fraction 0` and `--twin-max-size 0` were treated as "not set" and silently became the
+  defaults (3, 2%, 2 GB). They now error (exit 3). A config file whose `[tables]` is not a table also errors. Help and
+  the README now say the default twin cap is 2% (it already was, since v10); the example `.lockcast.toml` no longer
+  pastes `speed_factor = 1.0` (that would disable the measured speed ratio).
+
+- A dropped connection to the twin mid-check (network cut, server restart) was reported as verdict FAILS (exit 2,
+  "the migration will not complete"). It is now a tool error (exit 3) with a plain message. Scratch databases may
+  remain if `--twin-dsn` itself is unreachable; `lockcast cleanup` on a live DSN drops them.
+- `explain_error` for a full disk on the twin is a plain hint (free space or lower `--twin-max-size`); filling the
+  filesystem can also stop Postgres itself.
+- `CREATE DATABASE ... TEMPLATE` failed through pgbouncer ("template database is still in use") because the pool kept
+  a server session after the client closed. Before cloning, lockcast now terminates backends on the template (scratch
+  `lockcast_*` databases only). Session and transaction pooling then both completed a check with exit 0.
+
+- New: offline license key check for Team features (`lockcast license`), warning when the live probe and the profile
+  benchmark disagree about production speed, warning when the twin server looks like production.
+
+## 0.10.0 to 0.10.5 (2026-11-28 to 2026-12-02)
+
+0.10.0: duplicate-key probe before unique builds, a speed factor measured at check time with a read-only CPU probe
+(`--probe-dsn`), exact `pg_sleep` timing, twin budget 0.02, a DML factor, a full-size re-measure near the budget line.
+0.10.1 to 0.10.2: drop disturbed twin repeats; a pace probe around every timed twin run. 0.10.4: stall of a paused
+loop is per-batch work. 0.10.5: raw-seconds clock, pricing and identity model fixes.
+
+## Earlier
+
+0.1.0 to 0.9.0 (2026-11-26 to 2026-11-27): the first twin-based forecaster and, per release, calibration and model
+changes, each frozen and evaluated before use. History is in the git log (125 commits at the time of writing).

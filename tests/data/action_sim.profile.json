@@ -1,0 +1,1515 @@
+{
+ "lockcast_profile": 1,
+ "lockcast_version": "0.10.6",
+ "created_at": "2026-12-03T15:27:42+00:00",
+ "database": "orm_prod",
+ "server_version_num": 170012,
+ "server_version": "17.12 (Debian 17.12-0+deb13u1)",
+ "database_bytes": 589272755,
+ "redaction": "auto",
+ "settings": {
+  "autovacuum": {
+   "setting": "off",
+   "unit": null
+  },
+  "block_size": {
+   "setting": "8192",
+   "unit": null
+  },
+  "checkpoint_timeout": {
+   "setting": "1800",
+   "unit": "s"
+  },
+  "cpu_index_tuple_cost": {
+   "setting": "0.005",
+   "unit": null
+  },
+  "cpu_operator_cost": {
+   "setting": "0.0025",
+   "unit": null
+  },
+  "cpu_tuple_cost": {
+   "setting": "0.01",
+   "unit": null
+  },
+  "default_statistics_target": {
+   "setting": "100",
+   "unit": null
+  },
+  "default_toast_compression": {
+   "setting": "pglz",
+   "unit": null
+  },
+  "effective_cache_size": {
+   "setting": "524288",
+   "unit": "8kB"
+  },
+  "effective_io_concurrency": {
+   "setting": "1",
+   "unit": null
+  },
+  "fsync": {
+   "setting": "off",
+   "unit": null
+  },
+  "full_page_writes": {
+   "setting": "off",
+   "unit": null
+  },
+  "jit": {
+   "setting": "on",
+   "unit": null
+  },
+  "jit_above_cost": {
+   "setting": "100000",
+   "unit": null
+  },
+  "jit_inline_above_cost": {
+   "setting": "500000",
+   "unit": null
+  },
+  "jit_optimize_above_cost": {
+   "setting": "500000",
+   "unit": null
+  },
+  "lock_timeout": {
+   "setting": "2000",
+   "unit": "ms"
+  },
+  "maintenance_work_mem": {
+   "setting": "262144",
+   "unit": "kB"
+  },
+  "max_parallel_maintenance_workers": {
+   "setting": "2",
+   "unit": null
+  },
+  "max_parallel_workers": {
+   "setting": "8",
+   "unit": null
+  },
+  "max_wal_size": {
+   "setting": "8192",
+   "unit": "MB"
+  },
+  "max_worker_processes": {
+   "setting": "8",
+   "unit": null
+  },
+  "min_parallel_index_scan_size": {
+   "setting": "64",
+   "unit": "8kB"
+  },
+  "min_parallel_table_scan_size": {
+   "setting": "1024",
+   "unit": "8kB"
+  },
+  "parallel_setup_cost": {
+   "setting": "1000",
+   "unit": null
+  },
+  "parallel_tuple_cost": {
+   "setting": "0.1",
+   "unit": null
+  },
+  "random_page_cost": {
+   "setting": "1.1",
+   "unit": null
+  },
+  "seq_page_cost": {
+   "setting": "1",
+   "unit": null
+  },
+  "shared_buffers": {
+   "setting": "131072",
+   "unit": "8kB"
+  },
+  "statement_timeout": {
+   "setting": "60000",
+   "unit": "ms"
+  },
+  "synchronous_commit": {
+   "setting": "off",
+   "unit": null
+  },
+  "wal_compression": {
+   "setting": "off",
+   "unit": null
+  },
+  "wal_level": {
+   "setting": "replica",
+   "unit": null
+  },
+  "work_mem": {
+   "setting": "32768",
+   "unit": "kB"
+  }
+ },
+ "extensions": [],
+ "enums": {},
+ "tables": {
+  "public.coupons": {
+   "schema": "public",
+   "name": "coupons",
+   "kind": "r",
+   "rows": 20000.0,
+   "rows_estimated": false,
+   "heap_bytes": 1368064,
+   "toast_bytes": 8192,
+   "index_bytes": 466944,
+   "is_partition": false,
+   "partition_of": null,
+   "partition_bound": null,
+   "persistence": "p",
+   "columns": [
+    {
+     "name": "id",
+     "type": "integer",
+     "typname": "int4",
+     "typqual": "pg_catalog.int4",
+     "typtype": "b",
+     "category": "N",
+     "typmod": -1,
+     "notnull": true,
+     "default": "nextval('public.coupons_id_seq'::regclass)",
+     "identity": "",
+     "generated": "",
+     "base": null,
+     "elem": null,
+     "stats": {
+      "null_frac": 0.0,
+      "avg_width": 4,
+      "n_distinct": -1.0,
+      "correlation": 1.0,
+      "mcv": null,
+      "mcf": null,
+      "hist": [
+       "1",
+       "400",
+       "800",
+       "1200",
+       "1600",
+       "2000",
+       "2400",
+       "2800",
+       "3200",
+       "3600",
+       "4000",
+       "4400",
+       "4800",
+       "5200",
+       "5600",
+       "6000",
+       "6400",
+       "6800",
+       "7200",
+       "7600",
+       "8000",
+       "8400",
+       "8800",
+       "9200",
+       "9600",
+       "10000",
+       "10400",
+       "10800",
+       "11200",
+       "11600",
+       "12000",
+       "12400",
+       "12800",
+       "13200",
+       "13600",
+       "14000",
+       "14400",
+       "14800",
+       "15200",
+       "15600",
+       "16000",
+       "16400",
+       "16800",
+       "17200",
+       "17600",
+       "18000",
+       "18400",
+       "18800",
+       "19200",
+       "19600",
+       "20000"
+      ],
+      "redacted": false
+     }
+    },
+    {
+     "name": "user_id",
+     "type": "integer",
+     "typname": "int4",
+     "typqual": "pg_catalog.int4",
+     "typtype": "b",
+     "category": "N",
+     "typmod": -1,
+     "notnull": true,
+     "default": null,
+     "identity": "",
+     "generated": "",
+     "base": null,
+     "elem": null,
+     "stats": {
+      "null_frac": 0.0,
+      "avg_width": 4,
+      "n_distinct": -1.0,
+      "correlation": 1.0,
+      "mcv": null,
+      "mcf": null,
+      "hist": [
+       "2",
+       "401",
+       "801",
+       "1201",
+       "1601",
+       "2001",
+       "2401",
+       "2801",
+       "3201",
+       "3601",
+       "4001",
+       "4401",
+       "4801",
+       "5201",
+       "5601",
+       "6001",
+       "6401",
+       "6801",
+       "7201",
+       "7601",
+       "8001",
+       "8401",
+       "8801",
+       "9201",
+       "9601",
+       "10001",
+       "10401",
+       "10801",
+       "11201",
+       "11601",
+       "12001",
+       "12401",
+       "12801",
+       "13201",
+       "13601",
+       "14001",
+       "14401",
+       "14801",
+       "15201",
+       "15601",
+       "16001",
+       "16401",
+       "16801",
+       "17201",
+       "17601",
+       "18001",
+       "18401",
+       "18801",
+       "19201",
+       "19601",
+       "20001"
+      ],
+      "redacted": false
+     }
+    },
+    {
+     "name": "code",
+     "type": "text",
+     "typname": "text",
+     "typqual": "pg_catalog.text",
+     "typtype": "b",
+     "category": "S",
+     "typmod": -1,
+     "notnull": true,
+     "default": null,
+     "identity": "",
+     "generated": "",
+     "base": null,
+     "elem": null,
+     "stats": {
+      "null_frac": 0.0,
+      "avg_width": 6,
+      "n_distinct": -1.0,
+      "correlation": -0.39336452,
+      "mcv": null,
+      "mcf": null,
+      "hist": null,
+      "shape": {
+       "min_len": 2,
+       "max_len": 6,
+       "charset": "text",
+       "skeleton": {
+        "parts": [
+         {
+          "alpha": "0123456789",
+          "len": 5,
+          "min": 1,
+          "max": 5,
+          "prefix": "C"
+         }
+        ],
+        "share": 1.0
+       }
+      },
+      "redacted": true
+     }
+    },
+    {
+     "name": "amount",
+     "type": "integer",
+     "typname": "int4",
+     "typqual": "pg_catalog.int4",
+     "typtype": "b",
+     "category": "N",
+     "typmod": -1,
+     "notnull": true,
+     "default": null,
+     "identity": "",
+     "generated": "",
+     "base": null,
+     "elem": null,
+     "stats": {
+      "null_frac": 0.0,
+      "avg_width": 4,
+      "n_distinct": 101.0,
+      "correlation": 0.012605908,
+      "mcv": [
+       "40",
+       "52",
+       "9",
+       "30",
+       "74",
+       "38",
+       "53",
+       "80",
+       "42",
+       "43",
+       "59",
+       "91",
+       "1",
+       "10",
+       "99",
+       "56",
+       "44",
+       "11",
+       "32",
+       "71",
+       "72",
+       "88",
+       "89",
+       "84",
+       "68"
+      ],
+      "mcf": [
+       0.01225,
+       0.0117,
+       0.0114,
+       0.0114,
+       0.0113,
+       0.01125,
+       0.0112,
+       0.01105,
+       0.011,
+       0.01095,
+       0.01095,
+       0.01095,
+       0.0109,
+       0.0109,
+       0.0108,
+       0.01075,
+       0.0107,
+       0.01065,
+       0.01065,
+       0.0106,
+       0.0106,
+       0.0106,
+       0.0106,
+       0.0105,
+       0.01045
+      ],
+      "hist": null,
+      "redacted": false
+     }
+    },
+    {
+     "name": "status",
+     "type": "text",
+     "typname": "text",
+     "typqual": "pg_catalog.text",
+     "typtype": "b",
+     "category": "S",
+     "typmod": -1,
+     "notnull": false,
+     "default": null,
+     "identity": "",
+     "generated": "",
+     "base": null,
+     "elem": null,
+     "stats": {
+      "null_frac": 0.0,
+      "avg_width": 6,
+      "n_distinct": 1.0,
+      "correlation": 1.0,
+      "mcv": [
+       "valid"
+      ],
+      "mcf": [
+       1.0
+      ],
+      "hist": null,
+      "redacted": false
+     }
+    },
+    {
+     "name": "created_at",
+     "type": "timestamp(3) without time zone",
+     "typname": "timestamp",
+     "typqual": "pg_catalog.timestamp",
+     "typtype": "b",
+     "category": "D",
+     "typmod": 3,
+     "notnull": true,
+     "default": "CURRENT_TIMESTAMP",
+     "identity": "",
+     "generated": "",
+     "base": null,
+     "elem": null,
+     "stats": {
+      "null_frac": 0.0,
+      "avg_width": 8,
+      "n_distinct": 300.0,
+      "correlation": -0.0016022408,
+      "mcv": [
+       "2026-05-17 17:27:37.288",
+       "2026-05-18 17:27:37.288",
+       "2026-05-19 17:27:37.288",
+       "2026-05-20 17:27:37.288",
+       "2026-05-21 17:27:37.288",
+       "2026-05-22 17:27:37.288",
+       "2026-05-23 17:27:37.288",
+       "2026-05-24 17:27:37.288",
+       "2026-05-25 17:27:37.288",
+       "2026-05-26 17:27:37.288",
+       "2026-05-27 17:27:37.288",
+       "2026-05-28 17:27:37.288",
+       "2026-05-29 17:27:37.288",
+       "2026-05-30 17:27:37.288",
+       "2026-05-31 17:27:37.288",
+       "2026-06-01 17:27:37.288",
+       "2026-06-02 17:27:37.288",
+       "2026-06-03 17:27:37.288",
+       "2026-06-04 17:27:37.288",
+       "2026-06-05 17:27:37.288",
+       "2026-06-06 17:27:37.288",
+       "2026-06-07 17:27:37.288",
+       "2026-06-08 17:27:37.288",
+       "2026-06-09 17:27:37.288",
+       "2026-06-10 17:27:37.288"
+      ],
+      "mcf": [
+       0.00335,
+       0.00335,
+       0.00335,
+       0.00335,
+       0.00335,
+       0.00335,
+       0.00335,
+       0.00335,
+       0.00335,
+       0.00335,
+       0.00335,
+       0.00335,
+       0.00335,
+       0.00335,
+       0.00335,
+       0.00335,
+       0.00335,
+       0.00335,
+       0.00335,
+       0.00335,
+       0.00335,
+       0.00335,
+       0.00335,
+       0.00335,
+       0.00335
+      ],
+      "hist": [
+       "2026-02-07 17:27:37.288",
+       "2026-02-11 17:27:37.288",
+       "2026-02-15 17:27:37.288",
+       "2026-02-19 17:27:37.288",
+       "2026-02-23 17:27:37.288",
+       "2026-02-27 17:27:37.288",
+       "2026-03-03 17:27:37.288",
+       "2026-03-07 17:27:37.288",
+       "2026-03-11 17:27:37.288",
+       "2026-03-15 17:27:37.288",
+       "2026-03-19 17:27:37.288",
+       "2026-03-23 17:27:37.288",
+       "2026-03-27 17:27:37.288",
+       "2026-03-31 17:27:37.288",
+       "2026-04-04 17:27:37.288",
+       "2026-04-08 17:27:37.288",
+       "2026-04-12 17:27:37.288",
+       "2026-04-16 17:27:37.288",
+       "2026-04-20 17:27:37.288",
+       "2026-04-24 17:27:37.288",
+       "2026-04-28 17:27:37.288",
+       "2026-05-02 17:27:37.288",
+       "2026-05-06 17:27:37.288",
+       "2026-05-10 17:27:37.288",
+       "2026-05-14 17:27:37.288",
+       "2026-08-26 17:27:37.288",
+       "2026-08-30 17:27:37.288",
+       "2026-09-03 17:27:37.288",
+       "2026-09-07 17:27:37.288",
+       "2026-09-11 17:27:37.288",
+       "2026-09-15 17:27:37.288",
+       "2026-09-19 17:27:37.288",
+       "2026-09-23 17:27:37.288",
+       "2026-09-27 17:27:37.288",
+       "2026-10-01 17:27:37.288",
+       "2026-10-05 17:27:37.288",
+       "2026-10-09 17:27:37.288",
+       "2026-10-13 17:27:37.288",
+       "2026-10-17 17:27:37.288",
+       "2026-10-21 17:27:37.288",
+       "2026-10-25 17:27:37.288",
+       "2026-10-29 17:27:37.288",
+       "2026-11-02 17:27:37.288",
+       "2026-11-06 17:27:37.288",
+       "2026-11-10 17:27:37.288",
+       "2026-11-14 17:27:37.288",
+       "2026-11-18 17:27:37.288",
+       "2026-11-22 17:27:37.288",
+       "2026-11-26 17:27:37.288",
+       "2026-11-30 17:27:37.288",
+       "2026-12-03 17:27:37.288"
+      ],
+      "redacted": false
+     }
+    }
+   ],
+   "indexes": [
+    {
+     "name": "coupons_pkey",
+     "bytes": 466944,
+     "unique": true,
+     "primary": true,
+     "valid": true,
+     "def": "CREATE UNIQUE INDEX coupons_pkey ON public.coupons USING btree (id)",
+     "method": "btree",
+     "cols": [
+      "id"
+     ],
+     "partial": false,
+     "has_expr": false
+    }
+   ],
+   "constraints": [
+    {
+     "name": "coupons_pkey",
+     "type": "p",
+     "validated": true,
+     "def": "PRIMARY KEY (id)",
+     "cols": [
+      "id"
+     ],
+     "ref_table": null,
+     "ref_cols": []
+    }
+   ]
+  },
+  "public.orders": {
+   "schema": "public",
+   "name": "orders",
+   "kind": "r",
+   "rows": 4000000.0,
+   "rows_estimated": false,
+   "heap_bytes": 234061824,
+   "toast_bytes": 8192,
+   "index_bytes": 115728384,
+   "is_partition": false,
+   "partition_of": null,
+   "partition_bound": null,
+   "persistence": "p",
+   "columns": [
+    {
+     "name": "id",
+     "type": "integer",
+     "typname": "int4",
+     "typqual": "pg_catalog.int4",
+     "typtype": "b",
+     "category": "N",
+     "typmod": -1,
+     "notnull": true,
+     "default": "nextval('public.orders_id_seq'::regclass)",
+     "identity": "",
+     "generated": "",
+     "base": null,
+     "elem": null,
+     "stats": {
+      "null_frac": 0.0,
+      "avg_width": 4,
+      "n_distinct": -1.0,
+      "correlation": 1.0,
+      "mcv": null,
+      "mcf": null,
+      "hist": [
+       "125",
+       "79823",
+       "154100",
+       "235827",
+       "317365",
+       "392763",
+       "475344",
+       "551639",
+       "635212",
+       "720265",
+       "803482",
+       "884558",
+       "963550",
+       "1042186",
+       "1122271",
+       "1200402",
+       "1280887",
+       "1364088",
+       "1440891",
+       "1527346",
+       "1612425",
+       "1693724",
+       "1771371",
+       "1844837",
+       "1921755",
+       "1999964",
+       "2076607",
+       "2160132",
+       "2240718",
+       "2317078",
+       "2405359",
+       "2480638",
+       "2559920",
+       "2636414",
+       "2716740",
+       "2792735",
+       "2868514",
+       "2944186",
+       "3025859",
+       "3112523",
+       "3190536",
+       "3267009",
+       "3348238",
+       "3433524",
+       "3518975",
+       "3599908",
+       "3676352",
+       "3759276",
+       "3844691",
+       "3924550",
+       "3999967"
+      ],
+      "redacted": false
+     }
+    },
+    {
+     "name": "user_id",
+     "type": "integer",
+     "typname": "int4",
+     "typqual": "pg_catalog.int4",
+     "typtype": "b",
+     "category": "N",
+     "typmod": -1,
+     "notnull": true,
+     "default": null,
+     "identity": "",
+     "generated": "",
+     "base": null,
+     "elem": null,
+     "stats": {
+      "null_frac": 0.0,
+      "avg_width": 4,
+      "n_distinct": -0.4880235,
+      "correlation": 0.49573502,
+      "mcv": null,
+      "mcf": null,
+      "hist": [
+       "126",
+       "39417",
+       "78229",
+       "117266",
+       "156882",
+       "199360",
+       "238567",
+       "279381",
+       "317336",
+       "360467",
+       "398528",
+       "439028",
+       "477178",
+       "515600",
+       "556611",
+       "596641",
+       "635957",
+       "676397",
+       "718153",
+       "759785",
+       "797329",
+       "837910",
+       "876137",
+       "912927",
+       "953096",
+       "993685",
+       "1033526",
+       "1077948",
+       "1116966",
+       "1155900",
+       "1196205",
+       "1236163",
+       "1273608",
+       "1315953",
+       "1354754",
+       "1396572",
+       "1437243",
+       "1477637",
+       "1522446",
+       "1563057",
+       "1605642",
+       "1645665",
+       "1684628",
+       "1725594",
+       "1765631",
+       "1804812",
+       "1844838",
+       "1885240",
+       "1923090",
+       "1960259",
+       "1999968"
+      ],
+      "redacted": false
+     }
+    },
+    {
+     "name": "amount",
+     "type": "integer",
+     "typname": "int4",
+     "typqual": "pg_catalog.int4",
+     "typtype": "b",
+     "category": "N",
+     "typmod": -1,
+     "notnull": true,
+     "default": null,
+     "identity": "",
+     "generated": "",
+     "base": null,
+     "elem": null,
+     "stats": {
+      "null_frac": 0.0,
+      "avg_width": 4,
+      "n_distinct": 10015.0,
+      "correlation": 0.007839596,
+      "mcv": [
+       "639",
+       "731",
+       "3327",
+       "7043",
+       "9562"
+      ],
+      "mcf": [
+       0.00033333333,
+       0.00033333333,
+       0.00033333333,
+       0.00033333333,
+       0.00033333333
+      ],
+      "hist": [
+       "0",
+       "198",
+       "392",
+       "592",
+       "804",
+       "997",
+       "1208",
+       "1411",
+       "1614",
+       "1820",
+       "2031",
+       "2220",
+       "2421",
+       "2620",
+       "2824",
+       "3023",
+       "3222",
+       "3442",
+       "3632",
+       "3840",
+       "4044",
+       "4255",
+       "4466",
+       "4657",
+       "4847",
+       "5051",
+       "5250",
+       "5449",
+       "5656",
+       "5843",
+       "6049",
+       "6257",
+       "6456",
+       "6660",
+       "6868",
+       "7057",
+       "7248",
+       "7439",
+       "7649",
+       "7855",
+       "8048",
+       "8245",
+       "8436",
+       "8638",
+       "8844",
+       "9022",
+       "9216",
+       "9411",
+       "9606",
+       "9803",
+       "10000"
+      ],
+      "redacted": false
+     }
+    },
+    {
+     "name": "status",
+     "type": "text",
+     "typname": "text",
+     "typqual": "pg_catalog.text",
+     "typtype": "b",
+     "category": "S",
+     "typmod": -1,
+     "notnull": true,
+     "default": null,
+     "identity": "",
+     "generated": "",
+     "base": null,
+     "elem": null,
+     "stats": {
+      "null_frac": 0.0,
+      "avg_width": 6,
+      "n_distinct": 4.0,
+      "correlation": 0.24698287,
+      "mcv": [
+       "paid",
+       "new",
+       "refunded",
+       "shipped"
+      ],
+      "mcf": [
+       0.25443333,
+       0.25236666,
+       0.24766667,
+       0.24553333
+      ],
+      "hist": null,
+      "redacted": false
+     }
+    },
+    {
+     "name": "note",
+     "type": "text",
+     "typname": "text",
+     "typqual": "pg_catalog.text",
+     "typtype": "b",
+     "category": "S",
+     "typmod": -1,
+     "notnull": false,
+     "default": null,
+     "identity": "",
+     "generated": "",
+     "base": null,
+     "elem": null,
+     "stats": {
+      "null_frac": 0.9806,
+      "avg_width": 5,
+      "n_distinct": 1.0,
+      "correlation": 1.0,
+      "mcv": null,
+      "mcf": null,
+      "hist": null,
+      "shape": {
+       "min_len": 4,
+       "max_len": 4,
+       "charset": "text"
+      },
+      "redacted": true
+     }
+    },
+    {
+     "name": "created_at",
+     "type": "timestamp(3) without time zone",
+     "typname": "timestamp",
+     "typqual": "pg_catalog.timestamp",
+     "typtype": "b",
+     "category": "D",
+     "typmod": 3,
+     "notnull": true,
+     "default": "CURRENT_TIMESTAMP",
+     "identity": "",
+     "generated": "",
+     "base": null,
+     "elem": null,
+     "stats": {
+      "null_frac": 0.0,
+      "avg_width": 8,
+      "n_distinct": 700.0,
+      "correlation": 0.0041935323,
+      "mcv": [
+       "2025-03-11 17:27:26.237",
+       "2026-08-16 17:27:26.237",
+       "2025-03-12 17:27:26.237",
+       "2025-12-09 17:27:26.237",
+       "2026-02-23 17:27:26.237",
+       "2026-11-30 17:27:26.237"
+      ],
+      "mcf": [
+       0.0020666667,
+       0.0020666667,
+       0.0020333333,
+       0.0020333333,
+       0.0020333333,
+       0.0019666667
+      ],
+      "hist": [
+       "2025-01-03 17:27:26.237",
+       "2025-01-17 17:27:26.237",
+       "2025-01-31 17:27:26.237",
+       "2025-02-14 17:27:26.237",
+       "2025-02-28 17:27:26.237",
+       "2025-03-18 17:27:26.237",
+       "2025-04-01 17:27:26.237",
+       "2025-04-15 17:27:26.237",
+       "2025-04-29 17:27:26.237",
+       "2025-05-13 17:27:26.237",
+       "2025-05-27 17:27:26.237",
+       "2025-06-10 17:27:26.237",
+       "2025-06-23 17:27:26.237",
+       "2025-07-07 17:27:26.237",
+       "2025-07-20 17:27:26.237",
+       "2025-08-04 17:27:26.237",
+       "2025-08-18 17:27:26.237",
+       "2025-08-31 17:27:26.237",
+       "2025-09-14 17:27:26.237",
+       "2025-09-29 17:27:26.237",
+       "2025-10-13 17:27:26.237",
+       "2025-10-26 17:27:26.237",
+       "2025-11-08 17:27:26.237",
+       "2025-11-21 17:27:26.237",
+       "2025-12-05 17:27:26.237",
+       "2025-12-20 17:27:26.237",
+       "2026-01-02 17:27:26.237",
+       "2026-01-16 17:27:26.237",
+       "2026-01-29 17:27:26.237",
+       "2026-02-11 17:27:26.237",
+       "2026-02-26 17:27:26.237",
+       "2026-03-13 17:27:26.237",
+       "2026-03-27 17:27:26.237",
+       "2026-04-10 17:27:26.237",
+       "2026-04-23 17:27:26.237",
+       "2026-05-08 17:27:26.237",
+       "2026-05-23 17:27:26.237",
+       "2026-06-06 17:27:26.237",
+       "2026-06-19 17:27:26.237",
+       "2026-07-03 17:27:26.237",
+       "2026-07-17 17:27:26.237",
+       "2026-07-31 17:27:26.237",
+       "2026-08-13 17:27:26.237",
+       "2026-08-29 17:27:26.237",
+       "2026-09-12 17:27:26.237",
+       "2026-09-26 17:27:26.237",
+       "2026-10-10 17:27:26.237",
+       "2026-10-23 17:27:26.237",
+       "2026-11-06 17:27:26.237",
+       "2026-11-19 17:27:26.237",
+       "2026-12-03 17:27:26.237"
+      ],
+      "redacted": false
+     }
+    }
+   ],
+   "indexes": [
+    {
+     "name": "orders_pkey",
+     "bytes": 89858048,
+     "unique": true,
+     "primary": true,
+     "valid": true,
+     "def": "CREATE UNIQUE INDEX orders_pkey ON public.orders USING btree (id)",
+     "method": "btree",
+     "cols": [
+      "id"
+     ],
+     "partial": false,
+     "has_expr": false
+    },
+    {
+     "name": "orders_status_idx",
+     "bytes": 25870336,
+     "unique": false,
+     "primary": false,
+     "valid": true,
+     "def": "CREATE INDEX orders_status_idx ON public.orders USING btree (status)",
+     "method": "btree",
+     "cols": [
+      "status"
+     ],
+     "partial": false,
+     "has_expr": false
+    }
+   ],
+   "constraints": [
+    {
+     "name": "orders_pkey",
+     "type": "p",
+     "validated": true,
+     "def": "PRIMARY KEY (id)",
+     "cols": [
+      "id"
+     ],
+     "ref_table": null,
+     "ref_cols": []
+    }
+   ]
+  },
+  "public.users": {
+   "schema": "public",
+   "name": "users",
+   "kind": "r",
+   "rows": 2000000.0,
+   "rows_estimated": false,
+   "heap_bytes": 171597824,
+   "toast_bytes": 8192,
+   "index_bytes": 57851904,
+   "is_partition": false,
+   "partition_of": null,
+   "partition_bound": null,
+   "persistence": "p",
+   "columns": [
+    {
+     "name": "id",
+     "type": "integer",
+     "typname": "int4",
+     "typqual": "pg_catalog.int4",
+     "typtype": "b",
+     "category": "N",
+     "typmod": -1,
+     "notnull": true,
+     "default": "nextval('public.users_id_seq'::regclass)",
+     "identity": "",
+     "generated": "",
+     "base": null,
+     "elem": null,
+     "stats": {
+      "null_frac": 0.0,
+      "avg_width": 4,
+      "n_distinct": -1.0,
+      "correlation": 1.0,
+      "mcv": null,
+      "mcf": null,
+      "hist": [
+       "27",
+       "39428",
+       "82051",
+       "120599",
+       "160087",
+       "201416",
+       "241846",
+       "282136",
+       "320404",
+       "359706",
+       "397522",
+       "438244",
+       "475065",
+       "513650",
+       "549057",
+       "589537",
+       "628094",
+       "669490",
+       "709502",
+       "747835",
+       "788057",
+       "827715",
+       "869597",
+       "913293",
+       "956189",
+       "995778",
+       "1033867",
+       "1074027",
+       "1113688",
+       "1155233",
+       "1195835",
+       "1237755",
+       "1276226",
+       "1317361",
+       "1359257",
+       "1400316",
+       "1439974",
+       "1479646",
+       "1521383",
+       "1562989",
+       "1602361",
+       "1642542",
+       "1683847",
+       "1722503",
+       "1763749",
+       "1802947",
+       "1841515",
+       "1881217",
+       "1921079",
+       "1961718",
+       "1999934"
+      ],
+      "redacted": false
+     }
+    },
+    {
+     "name": "email",
+     "type": "character varying(255)",
+     "typname": "varchar",
+     "typqual": "pg_catalog.varchar",
+     "typtype": "b",
+     "category": "S",
+     "typmod": 259,
+     "notnull": true,
+     "default": null,
+     "identity": "",
+     "generated": "",
+     "base": null,
+     "elem": null,
+     "stats": {
+      "null_frac": 0.0,
+      "avg_width": 20,
+      "n_distinct": -1.0,
+      "correlation": -0.39180055,
+      "mcv": null,
+      "mcf": null,
+      "hist": null,
+      "shape": {
+       "min_len": 18,
+       "max_len": 20,
+       "charset": "text",
+       "skeleton": {
+        "parts": [
+         {
+          "alpha": "0123456789",
+          "len": 7,
+          "min": 5,
+          "max": 7,
+          "prefix": "u"
+         },
+         {
+          "lit": "@"
+         },
+         {
+          "lit": "example"
+         },
+         {
+          "lit": "."
+         },
+         {
+          "lit": "com"
+         }
+        ],
+        "share": 1.0
+       }
+      },
+      "redacted": true
+     }
+    },
+    {
+     "name": "name",
+     "type": "text",
+     "typname": "text",
+     "typqual": "pg_catalog.text",
+     "typtype": "b",
+     "category": "S",
+     "typmod": -1,
+     "notnull": false,
+     "default": null,
+     "identity": "",
+     "generated": "",
+     "base": null,
+     "elem": null,
+     "stats": {
+      "null_frac": 0.0,
+      "avg_width": 12,
+      "n_distinct": -1.0,
+      "correlation": -0.3917882,
+      "mcv": null,
+      "mcf": null,
+      "hist": null,
+      "shape": {
+       "min_len": 10,
+       "max_len": 12,
+       "charset": "text",
+       "skeleton": {
+        "parts": [
+         {
+          "lit": "user"
+         },
+         {
+          "lit": " "
+         },
+         {
+          "alpha": "0123456789",
+          "len": 6,
+          "min": 5,
+          "max": 7,
+          "prefix": ""
+         }
+        ],
+        "share": 1.0
+       }
+      },
+      "redacted": true
+     }
+    },
+    {
+     "name": "status",
+     "type": "text",
+     "typname": "text",
+     "typqual": "pg_catalog.text",
+     "typtype": "b",
+     "category": "S",
+     "typmod": -1,
+     "notnull": false,
+     "default": null,
+     "identity": "",
+     "generated": "",
+     "base": null,
+     "elem": null,
+     "stats": {
+      "null_frac": 0.0,
+      "avg_width": 6,
+      "n_distinct": 3.0,
+      "correlation": 0.32316917,
+      "mcv": [
+       "trial",
+       "churned",
+       "active"
+      ],
+      "mcf": [
+       0.33556667,
+       0.3332,
+       0.33123332
+      ],
+      "hist": null,
+      "redacted": false
+     }
+    },
+    {
+     "name": "country",
+     "type": "text",
+     "typname": "text",
+     "typqual": "pg_catalog.text",
+     "typtype": "b",
+     "category": "S",
+     "typmod": -1,
+     "notnull": false,
+     "default": null,
+     "identity": "",
+     "generated": "",
+     "base": null,
+     "elem": null,
+     "stats": {
+      "null_frac": 0.0,
+      "avg_width": 3,
+      "n_distinct": 5.0,
+      "correlation": 0.1926076,
+      "mcv": [
+       "DE",
+       "IL",
+       "US",
+       "JP",
+       "FR"
+      ],
+      "mcf": [
+       0.20343333,
+       0.201,
+       0.19953333,
+       0.1988,
+       0.19723333
+      ],
+      "hist": null,
+      "redacted": false
+     }
+    },
+    {
+     "name": "created_at",
+     "type": "timestamp(3) without time zone",
+     "typname": "timestamp",
+     "typqual": "pg_catalog.timestamp",
+     "typtype": "b",
+     "category": "D",
+     "typmod": 3,
+     "notnull": true,
+     "default": "CURRENT_TIMESTAMP",
+     "identity": "",
+     "generated": "",
+     "base": null,
+     "elem": null,
+     "stats": {
+      "null_frac": 0.0,
+      "avg_width": 8,
+      "n_distinct": 900.0,
+      "correlation": 0.007047052,
+      "mcv": [
+       "2024-12-07 17:27:19.798",
+       "2024-07-18 17:27:19.798",
+       "2024-11-09 17:27:19.798",
+       "2025-08-24 17:27:19.798",
+       "2026-11-03 17:27:19.798",
+       "2026-12-02 17:27:19.798",
+       "2025-02-10 17:27:19.798",
+       "2025-08-27 17:27:19.798",
+       "2026-05-24 17:27:19.798"
+      ],
+      "mcf": [
+       0.0016666667,
+       0.0016333334,
+       0.0016333334,
+       0.0016333334,
+       0.0016333334,
+       0.0016333334,
+       0.0016,
+       0.0016,
+       0.0016
+      ],
+      "hist": [
+       "2024-06-17 17:27:19.798",
+       "2024-07-05 17:27:19.798",
+       "2024-07-23 17:27:19.798",
+       "2024-08-10 17:27:19.798",
+       "2024-08-29 17:27:19.798",
+       "2024-09-16 17:27:19.798",
+       "2024-10-04 17:27:19.798",
+       "2024-10-21 17:27:19.798",
+       "2024-11-07 17:27:19.798",
+       "2024-11-27 17:27:19.798",
+       "2024-12-16 17:27:19.798",
+       "2025-01-03 17:27:19.798",
+       "2025-01-22 17:27:19.798",
+       "2025-02-09 17:27:19.798",
+       "2025-02-28 17:27:19.798",
+       "2025-03-17 17:27:19.798",
+       "2025-04-03 17:27:19.798",
+       "2025-04-20 17:27:19.798",
+       "2025-05-08 17:27:19.798",
+       "2025-05-26 17:27:19.798",
+       "2025-06-12 17:27:19.798",
+       "2025-07-01 17:27:19.798",
+       "2025-07-19 17:27:19.798",
+       "2025-08-06 17:27:19.798",
+       "2025-08-22 17:27:19.798",
+       "2025-09-11 17:27:19.798",
+       "2025-09-29 17:27:19.798",
+       "2025-10-17 17:27:19.798",
+       "2025-11-04 17:27:19.798",
+       "2025-11-21 17:27:19.798",
+       "2025-12-09 17:27:19.798",
+       "2025-12-28 17:27:19.798",
+       "2026-01-13 17:27:19.798",
+       "2026-01-31 17:27:19.798",
+       "2026-02-18 17:27:19.798",
+       "2026-03-07 17:27:19.798",
+       "2026-03-26 17:27:19.798",
+       "2026-04-12 17:27:19.798",
+       "2026-05-01 17:27:19.798",
+       "2026-05-19 17:27:19.798",
+       "2026-06-06 17:27:19.798",
+       "2026-06-23 17:27:19.798",
+       "2026-07-11 17:27:19.798",
+       "2026-07-29 17:27:19.798",
+       "2026-08-17 17:27:19.798",
+       "2026-09-03 17:27:19.798",
+       "2026-09-22 17:27:19.798",
+       "2026-10-09 17:27:19.798",
+       "2026-10-27 17:27:19.798",
+       "2026-11-14 17:27:19.798",
+       "2026-12-03 17:27:19.798"
+      ],
+      "redacted": false
+     }
+    }
+   ],
+   "indexes": [
+    {
+     "name": "users_country_idx",
+     "bytes": 12910592,
+     "unique": false,
+     "primary": false,
+     "valid": true,
+     "def": "CREATE INDEX users_country_idx ON public.users USING btree (country)",
+     "method": "btree",
+     "cols": [
+      "country"
+     ],
+     "partial": false,
+     "has_expr": false
+    },
+    {
+     "name": "users_pkey",
+     "bytes": 44941312,
+     "unique": true,
+     "primary": true,
+     "valid": true,
+     "def": "CREATE UNIQUE INDEX users_pkey ON public.users USING btree (id)",
+     "method": "btree",
+     "cols": [
+      "id"
+     ],
+     "partial": false,
+     "has_expr": false
+    }
+   ],
+   "constraints": [
+    {
+     "name": "users_pkey",
+     "type": "p",
+     "validated": true,
+     "def": "PRIMARY KEY (id)",
+     "cols": [
+      "id"
+     ],
+     "ref_table": null,
+     "ref_cols": []
+    }
+   ]
+  }
+ },
+ "schema": {
+  "pre_data": "--\n-- PostgreSQL database dump\n--\n\n\\restrict yU8HdIkckoqTeeME8X5tzDgfbUB9bl9BncoRbZbp3DV8PUeFztUZ68DmB9WxlIy\n\n-- Dumped from database version 17.12 (Debian 17.12-0+deb13u1)\n-- Dumped by pg_dump version 17.12 (Debian 17.12-0+deb13u1)\n\nSET statement_timeout = 0;\nSET lock_timeout = 0;\nSET idle_in_transaction_session_timeout = 0;\nSET transaction_timeout = 0;\nSET client_encoding = 'UTF8';\nSET standard_conforming_strings = on;\nSELECT pg_catalog.set_config('search_path', '', false);\nSET check_function_bodies = false;\nSET xmloption = content;\nSET client_min_messages = warning;\nSET row_security = off;\n\nSET default_table_access_method = heap;\n\n--\n-- Name: coupons; Type: TABLE; Schema: public; Owner: -\n--\n\nCREATE TABLE public.coupons (\n    id integer NOT NULL,\n    user_id integer NOT NULL,\n    code text NOT NULL,\n    amount integer NOT NULL,\n    status text,\n    created_at timestamp(3) without time zone DEFAULT CURRENT_TIMESTAMP NOT NULL\n);\n\n\n--\n-- Name: coupons_id_seq; Type: SEQUENCE; Schema: public; Owner: -\n--\n\nCREATE SEQUENCE public.coupons_id_seq\n    AS integer\n    START WITH 1\n    INCREMENT BY 1\n    NO MINVALUE\n    NO MAXVALUE\n    CACHE 1;\n\n\n--\n-- Name: coupons_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -\n--\n\nALTER SEQUENCE public.coupons_id_seq OWNED BY public.coupons.id;\n\n\n--\n-- Name: orders; Type: TABLE; Schema: public; Owner: -\n--\n\nCREATE TABLE public.orders (\n    id integer NOT NULL,\n    user_id integer NOT NULL,\n    amount integer NOT NULL,\n    status text NOT NULL,\n    note text,\n    created_at timestamp(3) without time zone DEFAULT CURRENT_TIMESTAMP NOT NULL\n);\n\n\n--\n-- Name: orders_id_seq; Type: SEQUENCE; Schema: public; Owner: -\n--\n\nCREATE SEQUENCE public.orders_id_seq\n    AS integer\n    START WITH 1\n    INCREMENT BY 1\n    NO MINVALUE\n    NO MAXVALUE\n    CACHE 1;\n\n\n--\n-- Name: orders_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -\n--\n\nALTER SEQUENCE public.orders_id_seq OWNED BY public.orders.id;\n\n\n--\n-- Name: users; Type: TABLE; Schema: public; Owner: -\n--\n\nCREATE TABLE public.users (\n    id integer NOT NULL,\n    email character varying(255) NOT NULL,\n    name text,\n    status text,\n    country text,\n    created_at timestamp(3) without time zone DEFAULT CURRENT_TIMESTAMP NOT NULL\n);\n\n\n--\n-- Name: users_id_seq; Type: SEQUENCE; Schema: public; Owner: -\n--\n\nCREATE SEQUENCE public.users_id_seq\n    AS integer\n    START WITH 1\n    INCREMENT BY 1\n    NO MINVALUE\n    NO MAXVALUE\n    CACHE 1;\n\n\n--\n-- Name: users_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -\n--\n\nALTER SEQUENCE public.users_id_seq OWNED BY public.users.id;\n\n\n--\n-- Name: coupons id; Type: DEFAULT; Schema: public; Owner: -\n--\n\nALTER TABLE ONLY public.coupons ALTER COLUMN id SET DEFAULT nextval('public.coupons_id_seq'::regclass);\n\n\n--\n-- Name: orders id; Type: DEFAULT; Schema: public; Owner: -\n--\n\nALTER TABLE ONLY public.orders ALTER COLUMN id SET DEFAULT nextval('public.orders_id_seq'::regclass);\n\n\n--\n-- Name: users id; Type: DEFAULT; Schema: public; Owner: -\n--\n\nALTER TABLE ONLY public.users ALTER COLUMN id SET DEFAULT nextval('public.users_id_seq'::regclass);\n\n\n--\n-- PostgreSQL database dump complete\n--\n\n\\unrestrict yU8HdIkckoqTeeME8X5tzDgfbUB9bl9BncoRbZbp3DV8PUeFztUZ68DmB9WxlIy\n\n",
+  "post_data": "--\n-- PostgreSQL database dump\n--\n\n\\restrict ESrWFdoa9Ayhp0rOUvVUVmpmbhuGLg2choLXkF1DejHBzehDGTqADldu8JdP6eg\n\n-- Dumped from database version 17.12 (Debian 17.12-0+deb13u1)\n-- Dumped by pg_dump version 17.12 (Debian 17.12-0+deb13u1)\n\nSET statement_timeout = 0;\nSET lock_timeout = 0;\nSET idle_in_transaction_session_timeout = 0;\nSET transaction_timeout = 0;\nSET client_encoding = 'UTF8';\nSET standard_conforming_strings = on;\nSELECT pg_catalog.set_config('search_path', '', false);\nSET check_function_bodies = false;\nSET xmloption = content;\nSET client_min_messages = warning;\nSET row_security = off;\n\n--\n-- Name: coupons coupons_pkey; Type: CONSTRAINT; Schema: public; Owner: -\n--\n\nALTER TABLE ONLY public.coupons\n    ADD CONSTRAINT coupons_pkey PRIMARY KEY (id);\n\n\n--\n-- Name: orders orders_pkey; Type: CONSTRAINT; Schema: public; Owner: -\n--\n\nALTER TABLE ONLY public.orders\n    ADD CONSTRAINT orders_pkey PRIMARY KEY (id);\n\n\n--\n-- Name: users users_pkey; Type: CONSTRAINT; Schema: public; Owner: -\n--\n\nALTER TABLE ONLY public.users\n    ADD CONSTRAINT users_pkey PRIMARY KEY (id);\n\n\n--\n-- Name: orders_status_idx; Type: INDEX; Schema: public; Owner: -\n--\n\nCREATE INDEX orders_status_idx ON public.orders USING btree (status);\n\n\n--\n-- Name: users_country_idx; Type: INDEX; Schema: public; Owner: -\n--\n\nCREATE INDEX users_country_idx ON public.users USING btree (country);\n\n\n--\n-- PostgreSQL database dump complete\n--\n\n\\unrestrict ESrWFdoa9Ayhp0rOUvVUVmpmbhuGLg2choLXkF1DejHBzehDGTqADldu8JdP6eg\n\n"
+ },
+ "io": {
+  "track_io_timing": "off"
+ },
+ "replication": {
+  "clients": 0
+ },
+ "host_benchmark": {
+  "ok": true,
+  "repeats": 5,
+  "cpu": {
+   "seconds": 0.204791
+  },
+  "seq": {
+   "seconds": 0.005965
+  },
+  "upd": {
+   "seconds": 0.008178
+  },
+  "rounds": 3
+ }
+}

@@ -1,0 +1,301 @@
+{
+ "version": "0.1.0",
+ "files": [
+  {
+   "path": "bench/cases/addcol_then_backfill_users_tx.sql",
+   "tx_mode": "file",
+   "verdict": "dangerous",
+   "statements": [
+    {
+     "index": 1,
+     "line": 1,
+     "sql": "ALTER TABLE users ADD COLUMN verified boolean",
+     "kind": "AlterTableStmt",
+     "twin_seconds": 0.0006326620000436378,
+     "seconds": 0.0006326620000436378,
+     "lo": 0.00033333110802211087,
+     "hi": 0.0012007916353029536,
+     "scaling": "constant",
+     "growth": 1.0,
+     "work_twin": 0.0,
+     "work_prod": 0.0,
+     "tuples_prod": {},
+     "locks": [
+      {
+       "table": "public.users",
+       "object": "public.users",
+       "kind": "r",
+       "mode": "AccessExclusiveLock",
+       "at_end": true,
+       "new": true,
+       "held_fraction": 1.0
+      }
+     ],
+     "rewrote": [],
+     "wal_bytes": 26160,
+     "lock_timeout": "0",
+     "statement_timeout": "0",
+     "transactions": 1,
+     "io_seconds": 0.0,
+     "error": null,
+     "sqlstate": null,
+     "notes": []
+    },
+    {
+     "index": 2,
+     "line": 2,
+     "sql": "UPDATE users SET verified = false",
+     "kind": "UpdateStmt",
+     "twin_seconds": 1.2086326739995457,
+     "seconds": 24.124092281895823,
+     "lo": 18.096812156757306,
+     "hi": 32.158803627086264,
+     "scaling": "linear",
+     "growth": 20.0,
+     "work_twin": 200000.0,
+     "work_prod": 4000000.0,
+     "tuples_prod": {
+      "public.users": {
+       "read": 2000000.0,
+       "written": 2000000.0,
+       "locked_rows": 2000000.0,
+       "fixed": false
+      }
+     },
+     "locks": [
+      {
+       "table": "public.users",
+       "object": "public.users",
+       "kind": "r",
+       "mode": "AccessExclusiveLock",
+       "at_end": true,
+       "new": false,
+       "held_fraction": 0.0009724461118257056
+      },
+      {
+       "table": "public.users",
+       "object": "public.users",
+       "kind": "r",
+       "mode": "RowExclusiveLock",
+       "at_end": true,
+       "new": true,
+       "held_fraction": 1.0
+      },
+      {
+       "table": "public.users",
+       "object": "public.users_created_idx",
+       "kind": "i",
+       "mode": "RowExclusiveLock",
+       "at_end": true,
+       "new": true,
+       "held_fraction": 1.0
+      },
+      {
+       "table": "public.users",
+       "object": "public.users_email_key",
+       "kind": "i",
+       "mode": "RowExclusiveLock",
+       "at_end": true,
+       "new": true,
+       "held_fraction": 1.0
+      },
+      {
+       "table": "public.users",
+       "object": "public.users_pkey",
+       "kind": "i",
+       "mode": "RowExclusiveLock",
+       "at_end": true,
+       "new": true,
+       "held_fraction": 1.0
+      }
+     ],
+     "rewrote": [],
+     "wal_bytes": 1484083198.8571427,
+     "lock_timeout": "0",
+     "statement_timeout": "0",
+     "transactions": 1,
+     "io_seconds": 0.0,
+     "error": null,
+     "sqlstate": null,
+     "notes": []
+    }
+   ],
+   "episodes": [
+    {
+     "table": "public.users",
+     "blocks": "read+write",
+     "mode": "AccessExclusiveLock",
+     "via": "",
+     "first_stmt": 1,
+     "last_stmt": 2,
+     "seconds": 24.124724943895867,
+     "lo": 18.097145487865326,
+     "hi": 32.16000441872157,
+     "twin_seconds": 1.2092653359995893,
+     "wait": null,
+     "rows_locked": 0.0,
+     "rows_fraction": 0.0,
+     "lock_timeout": "0"
+    },
+    {
+     "table": "public.users",
+     "blocks": "row-write",
+     "mode": "RowExclusiveLock",
+     "via": "",
+     "first_stmt": 2,
+     "last_stmt": 2,
+     "seconds": 21.711683053706242,
+     "lo": 16.287130941081575,
+     "hi": 28.94292326437764,
+     "twin_seconds": 1.087769406599591,
+     "wait": null,
+     "rows_locked": 2000000.0,
+     "rows_fraction": 1.0,
+     "lock_timeout": "0"
+    }
+   ],
+   "findings": [
+    {
+     "level": "danger",
+     "code": "blocks",
+     "message": "public.users: reads and writes wait about 24.1 s (range 18.1 s to 32.2 s) under ACCESS EXCLUSIVE, held from statement 1 to 2. Budget 1.0 s.",
+     "line": 1,
+     "table": "public.users"
+    },
+    {
+     "level": "danger",
+     "code": "blocks",
+     "message": "public.users: 100% of rows (2,000,000) stay row-locked for about 21.7 s (range 16.3 s to 28.9 s); UPDATE and DELETE on those rows wait. Budget 1.0 s.",
+     "line": 2,
+     "table": "public.users"
+    },
+    {
+     "level": "warn",
+     "code": "no-lock-timeout",
+     "message": "no lock_timeout is set when ACCESS EXCLUSIVE is requested on public.users: if a long transaction holds the table, the migration waits and every query that conflicts queues behind it. Set lock_timeout and retry.",
+     "line": 1,
+     "table": "public.users"
+    },
+    {
+     "level": "warn",
+     "code": "lock-held-across-statements",
+     "message": "ACCESS EXCLUSIVE on public.users is taken by statement 1 and kept until the transaction ends at statement 2: 100% of the stall is later statements. Run them in separate transactions.",
+     "line": 1,
+     "table": "public.users"
+    },
+    {
+     "level": "warn",
+     "code": "wal",
+     "message": "about 1.4 GB of WAL will be written: expect replication lag and extra checkpoints.",
+     "line": 0,
+     "table": ""
+    }
+   ],
+   "worst_seconds": 24.124724943895867,
+   "total_seconds": 24.124724943895867,
+   "twin_seconds": 1.2092653359995893,
+   "wal_bytes": 1484109358.8571427,
+   "error": null,
+   "error_kind": null,
+   "fix": {
+    "status": "verified",
+    "manual": [],
+    "notes": [],
+    "sql": "-- lockcast: no-transaction\n-- Generated by lockcast. Each statement commits on its own; run it with your migration\n-- tool's \"no transaction\" option. If a step fails, earlier steps stay applied.\nSET lock_timeout = '500ms';\n\nALTER TABLE users ADD COLUMN verified boolean;\n\n-- batches of 10,000 keys, each committed: row locks last milliseconds, and no lock is held across the whole backfill\nDO $lockcast$\nDECLARE\n  _lc_lo bigint;\n  _lc_hi bigint;\n  _lc_step bigint := 10000;\nBEGIN\n  SELECT min(id), max(id) INTO _lc_lo, _lc_hi FROM users;\n  WHILE _lc_lo <= _lc_hi LOOP\n    UPDATE users SET verified = FALSE WHERE users.id >= _lc_lo AND users.id < _lc_lo + _lc_step;\n    COMMIT;\n    _lc_lo := _lc_lo + _lc_step;\n  END LOOP;\nEND\n$lockcast$;\n",
+    "steps": [
+     {
+      "sql": "ALTER TABLE users ADD COLUMN verified boolean",
+      "why": ""
+     },
+     {
+      "sql": "DO $lockcast$\nDECLARE\n  _lc_lo bigint;\n  _lc_hi bigint;\n  _lc_step bigint := 10000;\nBEGIN\n  SELECT min(id), max(id) INTO _lc_lo, _lc_hi FROM users;\n  WHILE _lc_lo <= _lc_hi LOOP\n    UPDATE users SET verified = FALSE WHERE users.id >= _lc_lo AND users.id < _lc_lo + _lc_step;\n    COMMIT;\n    _lc_lo := _lc_lo + _lc_step;\n  END LOOP;\nEND\n$lockcast$",
+      "why": "batches of 10,000 keys, each committed: row locks last milliseconds, and no lock is held across the whole backfill"
+     }
+    ],
+    "verdict": "safe",
+    "worst_seconds": 0.0012769750001098146,
+    "total_seconds": 26.547909444572237,
+    "error": null,
+    "schema_identical": true,
+    "schema_diff": [],
+    "data_identical": true,
+    "data_diff": [],
+    "volatile_columns": [],
+    "episodes": [
+     {
+      "table": "public.users",
+      "blocks": "read+write",
+      "seconds": 0.0012769750001098146,
+      "mode": "AccessExclusiveLock"
+     }
+    ],
+    "findings": [],
+    "summary": "longest stall 24.1 s -> 1 ms; run time 24.1 s -> 26.5 s; same schema and data"
+   }
+  }
+ ],
+ "verdict": "dangerous",
+ "twin": {
+  "fraction_of_rows": 0.05,
+  "bytes": 32719375,
+  "share_of_production": 0.0032961101198300947,
+  "budget_bytes": 496333159,
+  "steps": [
+   {
+    "rows": {
+     "public.countries": 260,
+     "public.plans": 6,
+     "public.users": 100000
+    },
+    "bytes": 32719375,
+    "build_seconds": 0.0
+   },
+   {
+    "rows": {
+     "public.countries": 260,
+     "public.plans": 6,
+     "public.users": 50000
+    },
+    "bytes": 20627983,
+    "build_seconds": 0.0
+   },
+   {
+    "rows": {
+     "public.countries": 260,
+     "public.plans": 6,
+     "public.users": 25000
+    },
+    "bytes": 14574095,
+    "build_seconds": 0.0
+   }
+  ],
+  "touched": [
+   "public.users"
+  ],
+  "materialized": [
+   "public.countries",
+   "public.plans",
+   "public.users"
+  ],
+  "notes": []
+ },
+ "profile": {
+  "database": "shop",
+  "created_at": "2026-11-26T14:14:49+00:00",
+  "server_version": "16.15 (Ubuntu 16.15-0ubuntu0.24.04.1)",
+  "database_bytes": 9926663191,
+  "has_workload": false
+ },
+ "warnings": [],
+ "elapsed_s": 24.17557120323181,
+ "policy": {
+  "max_block_s": 1.0,
+  "max_read_block_s": null,
+  "max_write_block_s": null,
+  "rowlock_fraction": 0.1,
+  "per_table": {},
+  "strict": false,
+  "include_queue": true,
+  "wal_warn_bytes": 1073741824
+ }
+}

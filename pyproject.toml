@@ -1,0 +1,58 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "lockcast"
+version = "0.11.0"
+description = "Forecast how long a Postgres migration will make production wait, before it runs."
+readme = "README.md"
+authors = [{ name = "Yackov Mozgori" }]
+license = { text = "MIT" }
+license-files = ["LICENSE"]
+requires-python = ">=3.10"
+dependencies = [
+  "psycopg[binary]>=3.1",
+  "pglast>=6.0",
+  "tomli>=2.0; python_version < '3.11'",
+]
+
+[project.optional-dependencies]
+test = ["pytest>=7", "cryptography>=41"]
+
+[project.scripts]
+lockcast = "lockcast.cli:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/lockcast"]
+
+[tool.hatch.build.targets.sdist]
+# an explicit list: the working tree also holds benchmark data, database directories and virtualenvs
+include = ["/src", "/tests", "/docs", "/tools", "/examples", "/action.yml", "/README.md", "/LICENSE",
+           "/LICENSE-COMMERCIAL.md", "/CHANGELOG.md", "/SECURITY.md", "/pyproject.toml"]
+exclude = ["__pycache__", "*.pyc"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 140
+target-version = "py310"
+
+[tool.ruff.lint]
+# correctness only: syntax errors, undefined names, unused imports and variables
+select = ["E9", "F"]
+
+[tool.mypy]
+python_version = "3.10"
+ignore_missing_imports = true
+check_untyped_defs = false
+warn_unused_ignores = false
+
+# The forecast engine predates type checking: 160 findings, mostly Optional narrowing, in these modules.
+# They are listed so the rest of the package (cli, licensing, ed25519, notwin, report, ...) stays clean.
+[[tool.mypy.overrides]]
+module = ["lockcast.probe", "lockcast.rewrite", "lockcast.model", "lockcast.engine", "lockcast.dupprobe", "lockcast.profile",
+          "lockcast.tune", "lockcast.twin", "lockcast.hostbench", "lockcast.intent", "lockcast.synth", "lockcast.pgconn",
+          "lockcast.idxsplit", "lockcast.runner", "lockcast.report.common"]
+ignore_errors = true
