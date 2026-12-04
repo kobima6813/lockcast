@@ -347,12 +347,12 @@ Seller: **Yackov Mozgori**.
 
 | Plan | Price |
 |---|---|
-| Team | $149 / month |
-| Founders | $99 / month |
-| Audit | $299 |
+| [Team](https://buy.polar.sh/polar_cl_cK78iJBERk4ALvF8oOCGW3s8GCEKYfxzfQ05b2p2u0a) | $149 / month |
+| [Founders](https://buy.polar.sh/polar_cl_NY7gv8X9htKYHXmiNbZGSm0xcDzY0s3B5vN053VL5bK) (early adopters; price locked while subscribed) | $99 / month |
+| Audit | $299, one-time — contact k2nmozgori@gmail.com |
 
-Purchase link: **coming soon — open an issue to join the founders list**.
+Payments are processed by Polar (merchant of record). A license key is delivered on purchase.
 
-Contact: [GitHub Issues](https://github.com/kobima6813/lockcast/issues) and [GitHub Discussions](https://github.com/kobima6813/lockcast/discussions). No personal email.
+Contact: [GitHub Issues](https://github.com/kobima6813/lockcast/issues) and [GitHub Discussions](https://github.com/kobima6813/lockcast/discussions). For the audit, write to k2nmozgori@gmail.com.
 
 [Changelog](CHANGELOG.md) · [Benchmark](docs/BENCHMARK.md) · [Landscape](docs/LANDSCAPE.md)

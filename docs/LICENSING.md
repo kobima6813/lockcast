@@ -1,7 +1,7 @@
 # Licensing: what is free and what needs a key
 
 > The Team license text is a **draft** ([../LICENSE-COMMERCIAL.md](../LICENSE-COMMERCIAL.md)) and has not been reviewed
-> by a lawyer. Until it is, nothing is sold.
+> by a lawyer.
 
 ## Free (MIT, no key, no limits)
 
@@ -23,11 +23,13 @@ Prices (per organization, no per-seat count):
 
 | Plan | Price |
 |---|---|
-| Team | $149 / month |
-| Founders | $99 / month |
-| Audit | $299 |
+| [Team](https://buy.polar.sh/polar_cl_cK78iJBERk4ALvF8oOCGW3s8GCEKYfxzfQ05b2p2u0a) | $149 / month |
+| [Founders](https://buy.polar.sh/polar_cl_NY7gv8X9htKYHXmiNbZGSm0xcDzY0s3B5vN053VL5bK) (early adopters; price locked while subscribed) | $99 / month |
+| Audit | $299, one-time — contact k2nmozgori@gmail.com |
 
-Purchase link: coming soon — open an issue to join the founders list. Contact: GitHub Issues and Discussions on https://github.com/kobima6813/lockcast. Seller: Yackov Mozgori.
+Payments are processed by Polar (merchant of record). A license key is delivered on purchase.
+
+Contact: GitHub Issues and Discussions on https://github.com/kobima6813/lockcast. For the audit, write to k2nmozgori@gmail.com. Seller: Yackov Mozgori.
 
 ## How a key works
 

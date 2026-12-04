@@ -1,6 +1,10 @@
 # Changelog
 
-All notable changes. Dates are from the development history; no version has been published yet.
+All notable changes. Dates are from the development history.
+
+## Unreleased
+
+- Checkout links: Team $149/month and Founders $99/month via Polar (merchant of record); a license key is delivered on purchase. The $299 one-time audit is sold separately — contact k2nmozgori@gmail.com.
 
 ## 0.11.0 (2026-12-04) - public release candidate
 
