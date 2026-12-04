@@ -18,7 +18,7 @@ from dataclasses import dataclass, field
 
 import psycopg
 
-from .pgconn import connect, fetchall, is_connection_loss, scalar, with_dbname
+from .pgconn import connect, fetchall, scalar, with_dbname
 from .profile import setting_bytes, setting_int
 from .sqlsplit import quote_ident, quote_literal, split_statements
 from .synth import DROP_HELPERS, HELPERS, TableSynth, Unsupported

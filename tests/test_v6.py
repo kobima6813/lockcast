@@ -3,7 +3,6 @@ import pytest
 tie-aware digests (fix e). No database needed."""
 import hashlib
 import json
-from pathlib import Path
 
 from lockcast import model, tune
 from lockcast.profile import _shape
@@ -82,5 +81,3 @@ def test_tie_digest_ignores_boundary_ties_but_not_wrong_rows():
 
 def test_aggregate_covering_candidate():
     pytest.skip("internal development profile is not shipped")
-    cands, _ = tune.candidates(prof, ["SELECT avg(unit_cents) FROM order_items"])
-    assert any(c.keys == ['unit_cents'] or c.keys == ['"unit_cents"'] for c in cands)
