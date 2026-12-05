@@ -4,6 +4,9 @@ All notable changes. Dates are from the development history.
 
 ## Unreleased
 
+## 0.11.1 (2026-12-05)
+
+- License-key error and renewal messages now point at the README pricing section (`#pricing`); the old `#team-license` anchor did not exist.
 - Licensing structure: the Team (paid) code moved to `src/lockcast/team/`, under the commercial license (SPDX `LicenseRef-lockcast-commercial`, `LICENSE` file in the folder); the rest stays MIT. Moved: the SARIF and HTML report renderers (`report/sarif.py`, `report/html.py` to `team/sarif.py`, `team/html.py`), the lock-holder sampling of `profile --watch` (`profile.watch` to `team/watch.py`), and the `fix` and `plan` commands (`team/commands.py`). Behavior is unchanged: the free core never imports the Team package, Team features still need the offline license key, and a lapsed key never affects `check`. Package metadata now reads `MIT AND LicenseRef-lockcast-commercial` and ships both license texts. These moves are after 0.11.0; 0.11.0 and earlier were published entirely under MIT and stay MIT as released.
 - Commercial license is in force as of 2026-12-05, governed by the laws of the State of Israel, with exclusive jurisdiction in the courts of Tel Aviv-Yafo. Licensor postal address is Israel; contact k2nmozgori@gmail.com.
 - Commercial license names Polar Software, Inc. (Polar, https://polar.sh) as merchant of record. Team and Founders subscriptions are purchased through Polar checkout; a license key is delivered on purchase. The $299 one-time audit is sold separately — contact k2nmozgori@gmail.com.

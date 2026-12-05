@@ -142,7 +142,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with: { fetch-depth: 0 }
-      - uses: kobima6813/lockcast@v0.11.0   # the repository this code is pushed to
+      - uses: kobima6813/lockcast@v0.11.1   # the repository this code is pushed to
         with:
           twin-dsn: postgresql://postgres:twin@localhost:5432/postgres
           paths: migrations

@@ -25,7 +25,7 @@ PREFIX = "LC1"
 SIGN_PREFIX = b"lockcast-license-v1\n"
 GRACE_DAYS = 14
 FEATURES = ("team",)                      # one tier for now; the field leaves room for more
-BUY_URL = "https://github.com/kobima6813/lockcast#team-license"   # placeholder until the page exists
+BUY_URL = "https://github.com/kobima6813/lockcast#pricing"
 _PUBKEY_FILE = Path(__file__).with_name("license_pubkey.txt")
 
 
