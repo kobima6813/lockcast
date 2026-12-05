@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: LicenseRef-lockcast-commercial
+# Copyright (c) 2026 Yackov Mozgori. Use of this file requires a lockcast Team license: see LICENSE-COMMERCIAL.md
+# in the repository root and the LICENSE file in this folder.
 from __future__ import annotations
 
 import json

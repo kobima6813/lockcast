@@ -1,14 +1,18 @@
 # Licensing: what is free and what needs a key
 
-The Team license is in [LICENSE-COMMERCIAL.md](../LICENSE-COMMERCIAL.md).
+The Team license is in [LICENSE-COMMERCIAL.md](../LICENSE-COMMERCIAL.md). It covers the code in [`src/lockcast/team/`](../src/lockcast/team/) (SPDX `LicenseRef-lockcast-commercial`). Everything else is MIT. Releases up to and including 0.11.0 were published entirely under MIT and stay MIT as released.
 
 ## Free (MIT, no key, no limits)
 
 `lockcast profile`, `lockcast check` (verdict, forecast, range), text, JSON and Markdown reports, the rewrite shown in
 the check report, the GitHub Action on **public** repositories, local use of anything above, on any private database, with no
-limit on users or runs. The code is in this repository under [../LICENSE](../LICENSE).
+limit on users or runs. The code is in this repository under [../LICENSE](../LICENSE) (the MIT License), everything
+except the folder `src/lockcast/team/`.
 
 ## Team (license key)
+
+The Team code lives in `src/lockcast/team/` (`fix`, `plan`, `profile --watch`, the SARIF and HTML reports) and runs only with a valid
+key. The free core never loads it, so `profile`, `check` and the rest work the same without it.
 
 | Feature | Command |
 |---|---|

@@ -1,5 +1,5 @@
 [build-system]
-requires = ["hatchling"]
+requires = ["hatchling>=1.27"]
 build-backend = "hatchling.build"
 
 [project]
@@ -8,8 +8,9 @@ version = "0.11.0"
 description = "Forecast how long a Postgres migration will make production wait, before it runs."
 readme = "README.md"
 authors = [{ name = "Yackov Mozgori" }]
-license = { text = "MIT" }
-license-files = ["LICENSE"]
+# Dual licensing: the core is MIT (LICENSE); src/lockcast/team/ is under the Team license (LICENSE-COMMERCIAL.md).
+license = "MIT AND LicenseRef-lockcast-commercial"
+license-files = ["LICENSE", "LICENSE-COMMERCIAL.md", "src/lockcast/team/LICENSE"]
 requires-python = ">=3.10"
 dependencies = [
   "psycopg[binary]>=3.1",

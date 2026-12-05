@@ -71,18 +71,20 @@ This agreement is governed by the laws of the State of Israel. The competent cou
 
 ## Schedule A: Team Features
 
-1. `lockcast fix`: a verified safe rewrite written to a file.
-2. `lockcast plan`: a check of an ordered multi-step deploy plan.
-3. `lockcast profile --watch`: sampling lock holders for the lock-queue forecast.
-4. The SARIF report and the HTML report.
-5. Use of the GitHub Action on **private** repositories.
+The Team Features are the following. The code of items 1 to 4 is in the folder `src/lockcast/team/`; every file in that
+folder carries the identifier `SPDX-License-Identifier: LicenseRef-lockcast-commercial`, and the folder holds a `LICENSE` file that
+points to this agreement. The Team folder is not under the MIT License.
 
-Everything else, including `profile`, `check`, the verdict and forecast, text, JSON and Markdown reports, and the Action on public repositories,
-is Core and MIT.
+1. `lockcast fix`: a verified safe rewrite written to a file (`src/lockcast/team/commands.py`).
+2. `lockcast plan`: a check of an ordered multi-step deploy plan (`src/lockcast/team/commands.py`).
+3. `lockcast profile --watch`: sampling lock holders for the lock-queue forecast (`src/lockcast/team/watch.py`).
+4. The SARIF report and the HTML report (`src/lockcast/team/sarif.py`, `src/lockcast/team/html.py`).
+5. Use of the GitHub Action on **private** repositories. This is a right of use, not a Team file: `action.yml` has to stay in
+   the repository root for GitHub to find it, and it checks the License Key offline before it runs on a private repository.
 
-**Open point for the lawyer and the owner:** today the code of items 1 to 3 lives in files that are MIT-licensed (the
-rewrite, profile and engine modules). A commercial license over code that is also MIT only protects what is in files that are *not*
-MIT. Before the first public release, decide either (a) to move Team code into its own directory under this license
-(`src/lockcast/team/`), or (b) to keep everything MIT and treat the License Key and this text as the terms of a paid
-tier (support, the right to use the key, the Action on private repositories), without a code-level restriction.
-Section 3(c) assumes (a).
+Everything else, including `profile`, `check`, the verdict and forecast, text, JSON and Markdown reports, the rewrite shown
+in the check report, the license-key verifier (`licensing.py`, `ed25519.py`, `license_pubkey.txt`), and the Action on
+public repositories, is Core and MIT.
+
+The Team folder was introduced after release 0.11.0. Releases up to and including 0.11.0 were published entirely under the
+MIT License and remain under it as released.

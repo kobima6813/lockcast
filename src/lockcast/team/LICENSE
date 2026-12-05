@@ -1,0 +1,18 @@
+lockcast Team features: commercial license
+==========================================
+
+SPDX-License-Identifier: LicenseRef-lockcast-commercial
+Copyright (c) 2026 Yackov Mozgori
+
+Every file in this folder (src/lockcast/team/) is licensed under the lockcast Team License, NOT under the MIT License
+that covers the rest of lockcast. The terms are in LICENSE-COMMERCIAL.md in the root of the repository:
+
+    https://github.com/kobima6813/lockcast/blob/main/LICENSE-COMMERCIAL.md
+
+The same text is shipped inside the sdist and the wheel as LICENSE-COMMERCIAL.md. Using the Team features requires a valid
+License Key. How to buy one: https://github.com/kobima6813/lockcast#licensing
+
+Files in this folder, as of the version that introduced it: __init__.py, commands.py, html.py, sarif.py, watch.py.
+The rest of the package (the core: profile, check, verdict, forecast, text/JSON/Markdown reports, the rewrite shown in the
+check report, the license-key verifier) stays under the MIT License in the file LICENSE. Releases up to and including
+0.11.0 were published entirely under the MIT License and stay MIT as released.

@@ -1,8 +1,11 @@
+# SPDX-License-Identifier: LicenseRef-lockcast-commercial
+# Copyright (c) 2026 Yackov Mozgori. Use of this file requires a lockcast Team license: see LICENSE-COMMERCIAL.md
+# in the repository root and the LICENSE file in this folder.
 from __future__ import annotations
 
 from html import escape as h
 
-from .common import BLOCKS_WORD, VERDICT_WORD, dur, headline, size, statement_locks
+from ..report.common import BLOCKS_WORD, VERDICT_WORD, dur, headline, size, statement_locks
 
 CSS = """
 :root{--bg:#fbfaf7;--card:#fff;--ink:#1d1c1a;--mute:#6b6862;--line:#e6e2da;--ok:#1f7a4d;--bad:#b3261e;--warn:#9a6700;

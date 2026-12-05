@@ -306,20 +306,18 @@ def _options(a, cfg: dict):
     return opt
 
 
-TEAM_FORMATS = ("sarif", "html")
-
-
-def _team(what: str) -> int | None:
-    """Return None when the Team license allows ``what``, else print why and return EXIT_ERROR."""
-    from . import licensing
+def _team():
+    """The Team package (src/lockcast/team, commercial license). Only imported when a Team feature is asked for."""
     try:
-        lic = licensing.require("team", what)
-    except licensing.LicenseError as exc:
-        print(f"lockcast: {exc}", file=sys.stderr)
-        return EXIT_ERROR
-    for w in lic.warnings:
-        print(f"lockcast: warning: {w}", file=sys.stderr)
-    return None
+        from . import team
+        from .team import commands as _commands  # noqa: F401  (makes team.commands available)
+    except ModuleNotFoundError as exc:
+        if exc.name != "lockcast.team":
+            raise
+        print("lockcast: this build does not include the Team package (lockcast.team). The free features keep working.",
+              file=sys.stderr)
+        raise SystemExit(EXIT_ERROR) from None
+    return team
 
 
 def _need(value, what: str):
@@ -331,10 +329,8 @@ def _need(value, what: str):
 
 def cmd_profile(a) -> int:
     from . import profile as P
-    if a.watch:
-        rc = _team("profile --watch (lock-queue forecast)")
-        if rc is not None:
-            return rc
+    if a.watch and not _team().gate("profile --watch (lock-queue forecast)"):
+        return EXIT_ERROR
     dsn = _need(a.dsn, "--dsn (or LOCKCAST_PROD_DSN) is required")
     say = (lambda *_: None) if a.quiet else (lambda m: print(f"lockcast: {m}", file=sys.stderr))
     out_dir = os.path.dirname(os.path.abspath(a.output))
@@ -372,16 +368,9 @@ def _run_check(a, files, fmt_default="text"):
 
 def cmd_check(a) -> int:
     from .report import RENDERERS
-    if a.cmd == "plan":
-        rc = _team("plan (multi-step deploy check)")
-        if rc is not None:
-            return rc
     wanted = {a.format} | {spec.partition("=")[0] for spec in a.report}
-    for fmt in TEAM_FORMATS:
-        if fmt in wanted:
-            rc = _team(f"the {fmt.upper()} report")
-            if rc is not None:
-                return rc
+    if wanted & {"sarif", "html"} and not _team().gate_reports(wanted):
+        return EXIT_ERROR
     files = collect_files(a.files)
     if not files:
         print("lockcast: no migration files matched", file=sys.stderr)
@@ -415,29 +404,11 @@ def cmd_check(a) -> int:
 
 
 def cmd_fix(a) -> int:
-    rc = _team("fix (verified safe rewrite)")
-    if rc is not None:
-        return rc
-    a.no_fix = False
-    report = _run_check(a, collect_files([a.file]))
-    fr = report.files[0]
-    fx = fr.fix or {}
-    if fr.verdict == "safe":
-        print("lockcast: the migration is inside the budget as written; nothing to rewrite", file=sys.stderr)
-        return EXIT_SAFE
-    if fx.get("status") != "verified":
-        print(f"lockcast: no verified rewrite ({fx.get('reason') or fr.error or 'no automatic rewrite for this change'})",
-              file=sys.stderr)
-        for m in fx.get("manual", []):
-            print(f"lockcast: {m}", file=sys.stderr)
-        return EXIT_DANGEROUS
-    print(f"lockcast: {fx['summary']}", file=sys.stderr)
-    if a.output:
-        with open(a.output, "w", encoding="utf-8") as fh:
-            fh.write(fx["sql"])
-    else:
-        sys.stdout.write(fx["sql"])
-    return EXIT_SAFE
+    return _team().commands.fix(a)
+
+
+def cmd_plan(a) -> int:
+    return _team().commands.plan(a)
 
 
 def cmd_license(a) -> int:
@@ -608,7 +579,7 @@ def main(argv=None) -> int:
 
 def _dispatch(a) -> int:
     try:
-        return {"profile": cmd_profile, "check": cmd_check, "fix": cmd_fix, "plan": cmd_check, "modes": cmd_modes, "license": cmd_license, "tune": cmd_tune, "cleanup": cmd_cleanup}[a.cmd](a)
+        return {"profile": cmd_profile, "check": cmd_check, "fix": cmd_fix, "plan": cmd_plan, "modes": cmd_modes, "license": cmd_license, "tune": cmd_tune, "cleanup": cmd_cleanup}[a.cmd](a)
     except SystemExit:
         raise
     except KeyboardInterrupt:

@@ -338,8 +338,9 @@ LOCKCAST_TEST_DSN=postgresql://postgres:twin@localhost:5432/postgres pytest -q  
 The core (profile, check, verdict and forecast, text, JSON and Markdown reports, the Action on public repositories) is MIT and free,
 with no limits. A few extras (`fix` as a file, `plan`, `profile --watch`, SARIF and HTML reports, the Action on private
 repositories) are a paid Team tier with an offline-checked key. Details and honest limits: [docs/LICENSING.md](docs/LICENSING.md).
-The Team license is in [LICENSE-COMMERCIAL.md](LICENSE-COMMERCIAL.md). The code in this
-repository is under the MIT [LICENSE](LICENSE).
+The Team license is in [LICENSE-COMMERCIAL.md](LICENSE-COMMERCIAL.md) and covers the code in
+[`src/lockcast/team/`](src/lockcast/team/). The rest of the code in this repository is under the MIT [LICENSE](LICENSE).
+Releases up to and including 0.11.0 were published entirely under MIT and stay MIT as released.
 
 Seller: **Yackov Mozgori**.
 
