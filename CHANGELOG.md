@@ -4,6 +4,7 @@ All notable changes. Dates are from the development history.
 
 ## Unreleased
 
+- README: drop a broken link to `bench/queue/`, which is not in this repository.
 ## 0.11.1 (2026-12-05)
 
 - License-key error and renewal messages now point at the README pricing section (`#pricing`); the old `#team-license` anchor did not exist.

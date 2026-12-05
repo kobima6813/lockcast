@@ -262,7 +262,7 @@ budget, the rewrite is the same statements with `lock_timeout` at half the budge
 if it times out. Without `--watch` you get the plain warning that no `lock_timeout` is set.
 
 Checked against real `LOCK TABLE ... IN ACCESS EXCLUSIVE MODE` requests under emulated traffic
-(scripts and results in [`bench/queue/`](bench/queue/) and `bench/results/queue/`):
+(the traffic scripts and raw result files are not shipped in this repository):
 
 | Traffic on the table | Sampled p90 / max | Measured p90 / max | Waits over 0.5 s, sampled / measured |
 |---|---:|---:|---:|
