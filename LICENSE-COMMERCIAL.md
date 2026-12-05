@@ -43,8 +43,8 @@ keeps working. No data is deleted by the Software, because the Software stores n
 
 ## 5. Where the money goes
 
-Payments are taken by a merchant of record, *[name to be filled in]*, which is the seller of record for tax purposes
-and issues the invoice. *(For the lawyer: confirm this arrangement and the Licensor's own tax and invoicing duties.)*
+Payments for Team ($149/month) and Founders ($99/month) subscriptions are taken by a merchant of record, Polar Software, Inc. (Polar, https://polar.sh), which is the seller of record for tax purposes
+and issues the invoice. A license key is delivered on purchase. The $299 one-time audit is sold separately — contact k2nmozgori@gmail.com. *(For the lawyer: confirm this arrangement and the Licensor's own tax and invoicing duties.)*
 
 ## 6. Privacy
 
@@ -63,7 +63,7 @@ everywhere, for example for gross negligence or consumer sales.)*
 
 ## 8. Support
 
-Support is through GitHub Issues and GitHub Discussions on https://github.com/kobima6813/lockcast (no personal email). Business days, no service level, unless the order says so.
+Support is through GitHub Issues and GitHub Discussions on https://github.com/kobima6813/lockcast. For the $299 one-time audit and other commercial contact, write to k2nmozgori@gmail.com. Business days, no service level, unless the order says so.
 
 ## 9. Termination
 
