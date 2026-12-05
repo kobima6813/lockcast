@@ -4,6 +4,7 @@ All notable changes. Dates are from the development history.
 
 ## Unreleased
 
+- Commercial license is in force as of 2026-12-05, governed by the laws of the State of Israel, with exclusive jurisdiction in the courts of Tel Aviv-Yafo. Licensor postal address is Israel; contact k2nmozgori@gmail.com.
 - Commercial license names Polar Software, Inc. (Polar, https://polar.sh) as merchant of record. Team and Founders subscriptions are purchased through Polar checkout; a license key is delivered on purchase. The $299 one-time audit is sold separately — contact k2nmozgori@gmail.com.
 - Checkout links: Team $149/month and Founders $99/month via Polar (merchant of record); a license key is delivered on purchase. The $299 one-time audit is sold separately — contact k2nmozgori@gmail.com.
 

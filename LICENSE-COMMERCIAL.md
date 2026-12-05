@@ -1,15 +1,10 @@
-# lockcast Team License (DRAFT)
+# lockcast Team License
 
-> **DRAFT. NOT LEGAL ADVICE. NOT YET IN FORCE.** This text was drafted by the project's assistant to give a lawyer
-> something to mark up. It has not been reviewed by a lawyer. Before any copy is sold or offered, a lawyer licensed
-> where the seller is established, and one who knows software licensing and the tax treatment of the sale, must review and
-> rewrite it as needed. Items for the lawyer are listed at the end.
-
-Version 0.1 (draft), 2026-12-03.
+Version 0.1, effective 2026-12-05.
 
 ## 1. Parties and definitions
 
-- **"Licensor"**: Yackov Mozgori (sole proprietor / עוסק). Postal address: to be filled in by the Licensor before this draft is signed.
+- **"Licensor"**: Yackov Mozgori (sole proprietor / עוסק). Postal address: Israel. Contact: k2nmozgori@gmail.com.
 - **"Customer"**: the organization named in the License Key (the "Licensed Organization").
 - **"Software"**: the lockcast program, in source and binary form.
 - **"Core"**: every part of the Software that is licensed under the MIT License in the file `LICENSE`. The Core is not
@@ -44,7 +39,7 @@ keeps working. No data is deleted by the Software, because the Software stores n
 ## 5. Where the money goes
 
 Payments for Team ($149/month) and Founders ($99/month) subscriptions are taken by a merchant of record, Polar Software, Inc. (Polar, https://polar.sh), which is the seller of record for tax purposes
-and issues the invoice. A license key is delivered on purchase. The $299 one-time audit is sold separately — contact k2nmozgori@gmail.com. *(For the lawyer: confirm this arrangement and the Licensor's own tax and invoicing duties.)*
+and issues the invoice. A license key is delivered on purchase. The $299 one-time audit is sold separately — contact k2nmozgori@gmail.com.
 
 ## 6. Privacy
 
@@ -57,9 +52,7 @@ issued.
 The Software forecasts. A forecast is not a guarantee. The Software is provided **as is**; to the fullest extent the law
 allows, the Licensor gives no warranty (including of fitness for a purpose or of the accuracy of a forecast) and is not
 liable for indirect or consequential loss, including downtime, lost revenue or data loss caused by running a migration.
-The Licensor's total liability is limited to the fees paid in the twelve months before the claim. *(For the lawyer: this
-clause must be checked against the law that applies to the Customer and to the Licensor; liability limits are not valid
-everywhere, for example for gross negligence or consumer sales.)*
+The Licensor's total liability is limited to the fees paid in the twelve months before the claim.
 
 ## 8. Support
 
@@ -72,7 +65,7 @@ License Key stops being valid and Section 3 and 7 continue.
 
 ## 10. Law and courts
 
-*[Governing law and court to be chosen by the Licensor with the lawyer.]*
+This agreement is governed by the laws of the State of Israel. The competent courts of Tel Aviv-Yafo, Israel shall have exclusive jurisdiction over any dispute arising from it.
 
 ---
 
@@ -93,16 +86,3 @@ MIT. Before the first public release, decide either (a) to move Team code into i
 (`src/lockcast/team/`), or (b) to keep everything MIT and treat the License Key and this text as the terms of a paid
 tier (support, the right to use the key, the Action on private repositories), without a code-level restriction.
 Section 3(c) assumes (a).
-
-## Items for the lawyer
-
-1. Who is the Licensor (a sole proprietor or a company), and how the tax treatment of selling software internationally works.
-2. Whether a merchant of record (Polar, Paddle or similar) makes the buyer's invoice and VAT their duty, and what remains
-   with the Licensor, including Israeli income tax reporting.
-3. Whether Section 3(c) (no bypassing the check) is enforceable and wise for software whose source is public.
-4. Dual-licensing mechanics: a repository with MIT files and commercial files in one tree. Contributions: a Contributor
-   License Agreement or a Developer Certificate of Origin, so the Licensor can license contributions commercially.
-5. The liability limit and the "as is" clause, for business customers in the EU, the US and Israel.
-6. Whether a forecast that is wrong needs a stronger disclaimer in the product itself.
-7. Trademark: the name "lockcast".
-8. Privacy: whether the merchant-of-record and license records need a privacy notice.

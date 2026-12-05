@@ -106,7 +106,7 @@ flagged the `UPDATE` as a policy issue. More examples, in every report format:
 ## Quick start
 
 ```sh
-pip install .            # from this repository; lockcast is not on PyPI yet
+pip install lockcast
 
 # once, or nightly: where production (or a replica) is reachable
 lockcast profile --dsn "$PROD_DSN" -o lockcast.profile.json
@@ -338,7 +338,7 @@ LOCKCAST_TEST_DSN=postgresql://postgres:twin@localhost:5432/postgres pytest -q  
 The core (profile, check, verdict and forecast, text, JSON and Markdown reports, the Action on public repositories) is MIT and free,
 with no limits. A few extras (`fix` as a file, `plan`, `profile --watch`, SARIF and HTML reports, the Action on private
 repositories) are a paid Team tier with an offline-checked key. Details and honest limits: [docs/LICENSING.md](docs/LICENSING.md).
-The Team license text is a draft, not yet reviewed by a lawyer ([LICENSE-COMMERCIAL.md](LICENSE-COMMERCIAL.md)). The code in this
+The Team license is in [LICENSE-COMMERCIAL.md](LICENSE-COMMERCIAL.md). The code in this
 repository is under the MIT [LICENSE](LICENSE).
 
 Seller: **Yackov Mozgori**.

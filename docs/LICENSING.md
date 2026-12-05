@@ -1,7 +1,6 @@
 # Licensing: what is free and what needs a key
 
-> The Team license text is a **draft** ([../LICENSE-COMMERCIAL.md](../LICENSE-COMMERCIAL.md)) and has not been reviewed
-> by a lawyer.
+The Team license is in [LICENSE-COMMERCIAL.md](../LICENSE-COMMERCIAL.md).
 
 ## Free (MIT, no key, no limits)
 
