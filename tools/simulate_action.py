@@ -79,7 +79,10 @@ def run_case(name, tmp, profile, files, *, private, license_key="", pr=True, exi
     out.write_text("")
     summary = case / "summary.md"
     gh_log = case / "gh.log"
-    env = {**os.environ, **pyenv, "PATH": f"{bin_dir}:{os.environ['PATH']}", "GITHUB_OUTPUT": str(out),
+    # Drop the host workflow's GITHUB_* vars. Inheriting GITHUB_BASE_REF when
+    # this job itself is a pull_request makes a simulated push look like a PR.
+    host = {k: v for k, v in os.environ.items() if not k.startswith("GITHUB_")}
+    env = {**host, **pyenv, "PATH": f"{bin_dir}:{os.environ['PATH']}", "GITHUB_OUTPUT": str(out),
            "GITHUB_STEP_SUMMARY": str(summary), "GITHUB_REPOSITORY": "o/r", "GH_LOG": str(gh_log),
            "GITHUB_ACTION_PATH": str(ROOT), "GH_EXISTING": "1" if existing_comment else "", "GH_FAIL": "1" if gh_fail else ""}
     if pr and event_base:

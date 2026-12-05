@@ -1,6 +1,4 @@
 """A dropped connection mid-check is a tool error, not verdict=fails."""
-from types import SimpleNamespace
-
 import psycopg
 import pytest
 

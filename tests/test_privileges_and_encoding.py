@@ -8,7 +8,7 @@ import sys
 import psycopg
 import pytest
 
-from lockcast.pgconn import connect
+from lockcast.pgconn import connect, with_dbname
 
 DSN = os.environ.get("LOCKCAST_TEST_DSN")
 pytestmark = pytest.mark.skipif(not DSN, reason="LOCKCAST_TEST_DSN is not set")
@@ -64,7 +64,7 @@ def test_createdb_role_without_superuser_or_pg_checkpoint_can_check(tmp_path):
         prof = tmp_path / "p.json"
         sql = tmp_path / "i.sql"
         sql.write_text("CREATE INDEX idx_orders_created ON orders (created_at);\n")
-        r = _cli(["profile", "--dsn", f"{DSN} dbname={prod}", "-o", str(prof), "-q"])
+        r = _cli(["profile", "--dsn", with_dbname(DSN, prod), "-o", str(prof), "-q"])
         assert r.returncode == 0, r.stderr
         # user=role: rebuild the twin dsn with this user. The original DSN may be a URI or keywords.
         from psycopg.conninfo import conninfo_to_dict as c2d, make_conninfo as mk
@@ -96,7 +96,7 @@ def test_profile_and_check_on_sql_ascii_database(tmp_path):
         prof = tmp_path / "p.json"
         sql = tmp_path / "i.sql"
         sql.write_text("CREATE INDEX idx_orders_created ON orders (created_at);\n")
-        r = _cli(["profile", "--dsn", f"{DSN} dbname={name}", "-o", str(prof), "-q"])
+        r = _cli(["profile", "--dsn", with_dbname(DSN, name), "-o", str(prof), "-q"])
         assert r.returncode == 0, r.stderr
         import json
         keys = list(json.loads(prof.read_text())["tables"])
