@@ -4,7 +4,11 @@ All notable changes. Dates are from the development history.
 
 ## Unreleased
 
-- README: drop a broken link to `bench/queue/`, which is not in this repository.
+## 0.11.2 (2026-12-05)
+
+- README: drop a broken link to `bench/queue/`, which is not in this repository. The lock-queue forecast table stays; the traffic scripts and raw result files are not shipped here.
+- Integration test for a write-blocking index build: use the engine's default of 3 repeats (the helper used 2, which made the line fit noisier than a real run). Accept a scaling label of `unstable` as well as `linear` when the verdict and the 3× range still hold — on short, noisy twins the model already widens the range and uses the slowest size; that is not a product failure.
+
 ## 0.11.1 (2026-12-05)
 
 - License-key error and renewal messages now point at the README pricing section (`#pricing`); the old `#team-license` anchor did not exist.
