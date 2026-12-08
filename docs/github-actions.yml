@@ -1,10 +1,13 @@
-# Example: .github/workflows/migrations.yml in YOUR repository.
-# The profile (lockcast.profile.json) is committed to the repository, or downloaded in a step
-# before this one. It holds statistics and schema, no rows.
-name: migrations
+# Example: .github/workflows/lockcast.yml in your repository.
+# Commit lockcast.profile.json (from `lockcast profile`) or download it in a step before this one.
+# The profile holds statistics and schema, not table rows.
+#
+# uses: kobima6813/lockcast@v1 is the intended pin. This repository does not create that tag
+# or a release. GitHub resolves @v1 only after a v1 tag exists. The file it runs is action.yml
+# at the repository root.
+name: lockcast
 on:
   pull_request:
-    paths: ["migrations/**"]
 permissions:
   contents: read
   pull-requests: write
@@ -15,16 +18,31 @@ jobs:
       postgres:
         image: postgres:16          # the major version production runs
         env:
-          POSTGRES_PASSWORD: twin
+          POSTGRES_PASSWORD: twin   # scratch only; never a production password
         ports: ["5432:5432"]
         options: >-
-          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 0
-      - uses: kobima6813/lockcast@v0.11.2     # the repository this code is pushed to
+          fetch-depth: 0             # the action diffs this pull request against the base branch
+      - uses: kobima6813/lockcast@v1
         with:
+          # Scratch Postgres above. Omit twin-dsn for a rough no-twin estimate (160 MB/s, errs toward flagging).
+          # That estimate is a first look, not a measured forecast. Never pass a production DSN.
           twin-dsn: postgresql://postgres:twin@localhost:5432/postgres
-          paths: migrations
           budget: 1s
+          fail-on: dangerous          # dangerous | fails | never
+          # version: "0.11.2"        # omit to install the latest lockcast from PyPI
+          # license-key: ${{ secrets.LOCKCAST_LICENSE }}
+          # Optional. Public repositories and the free check need no key. Private repositories need a Team key
+          # or the action warns, checks nothing and exits 0. The key is masked and not printed.
+          # paths: prisma/migrations
+          # Default searches migrations, prisma/migrations, drizzle, db/migrate, db/migration,
+          # db/migrations, supabase/migrations and src/main/resources/db/migration. Globs are allowed.
+          # Only .sql files are checked. Rails .rb files are ignored.
+          # tx: auto                  # auto | file | statement
+          # files: migrations/0042.sql

@@ -1,45 +1,32 @@
-# Minimal v1: fail the job when a migration is dangerous.
-# Copy to .github/workflows/lockcast-check.yml and point at your profile + SQL.
-# Never pass a production DSN. The service container is the twin.
-name: lockcast check
+# Copy of the supported example. The one to keep in sync is docs/github-actions.yml.
+# An earlier draft of this file installed lockcast==0.10.4 by hand and requested a SARIF
+# report, which is a Team feature. Use the composite action instead.
+name: lockcast
 on:
   pull_request:
-    paths: ["migrations/**", "lockcast.profile.json"]
+permissions:
+  contents: read
+  pull-requests: write
 jobs:
-  check:
+  lockcast:
     runs-on: ubuntu-latest
     services:
       postgres:
-        image: postgres:17
+        image: postgres:16
         env:
           POSTGRES_PASSWORD: twin
         ports: ["5432:5432"]
         options: >-
           --health-cmd "pg_isready -U postgres"
-          --health-interval 10s
+          --health-interval 5s
           --health-timeout 5s
           --health-retries 10
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
         with:
-          python-version: "3.12"
-      - name: Install lockcast
-        run: pip install "lockcast==0.10.4"
-      - name: Check migrations
-        env:
-          LOCKCAST_TWIN_DSN: postgresql://postgres:twin@localhost:5432/postgres
-        run: |
-          lockcast check migrations/ \
-            --profile lockcast.profile.json \
-            --twin-dsn "$LOCKCAST_TWIN_DSN" \
-            --fail-on dangerous \
-            --format sarif -o lockcast.sarif \
-            --report text=lockcast-report.txt
-      - uses: actions/upload-artifact@v4
-        if: always()
+          fetch-depth: 0
+      - uses: kobima6813/lockcast@v1
         with:
-          name: lockcast-report
-          path: |
-            lockcast.sarif
-            lockcast-report.txt
+          twin-dsn: postgresql://postgres:twin@localhost:5432/postgres
+          budget: 1s
+          fail-on: dangerous

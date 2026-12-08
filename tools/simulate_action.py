@@ -191,6 +191,9 @@ def main():
         ("budget_input_with_shell_metacharacters", dict(files=safe, private=False, over={"budget": "1s; touch pwned"}), dict(exit=3, verdict="error")),
         ("public_with_key_gets_sarif", dict(files=safe, private=False, license_key=key((today + dt.timedelta(days=30)).isoformat())),
          dict(exit=0, verdict="safe", sarif=True)),
+        ("glob_paths_find_the_changed_sql", dict(files=danger, private=False,
+         over={"paths": "migrations/**/*.sql\nprisma/migrations/**/*.sql"}),
+         dict(exit=1, verdict="dangerous", md=True)),
     ]
     bad = 0
     for name, kw, expect in cases:

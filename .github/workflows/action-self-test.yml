@@ -1,0 +1,77 @@
+# Runs the composite action on a sample migration so a pull request proves the action works
+# on a GitHub-hosted runner. The sample is not a benchmark and the seconds are a forecast
+# for tests/data/action_sim.profile.json, not a claim about production.
+name: action
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  self-test:
+    name: sample migration
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: twin
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Forecast the sample migration
+        id: lockcast
+        continue-on-error: true
+        uses: ./
+        with:
+          files: docs/examples/ci/create_index_orders.sql
+          profile: tests/data/action_sim.profile.json
+          twin-dsn: postgresql://postgres:twin@localhost:5432/postgres
+          # This profile's index forecast sits near one second, so the default 1s budget can
+          # come back borderline. A 100ms budget keeps that forecast on the dangerous side.
+          # This run is a smoke test of the action, not a benchmark.
+          budget: 100ms
+          fail-on: dangerous
+          comment: "true"
+      - name: Dangerous verdict fails the step, and the report names the lock and the range
+        run: |
+          set -euo pipefail
+          verdict=$(python3 -c "import json; print(json.load(open('lockcast-report.json'))['verdict'])")
+          echo "verdict=$verdict outcome=${{ steps.lockcast.outcome }} output=${{ steps.lockcast.outputs.verdict }}"
+          test "$verdict" = "dangerous"
+          test "${{ steps.lockcast.outputs.verdict }}" = "dangerous"
+          test "${{ steps.lockcast.outcome }}" = "failure"
+          test -s lockcast-report.md
+          grep -q 'DANGEROUS' lockcast-report.md
+          grep -q 'SHARE' lockcast-report.md
+          grep -q ' to ' lockcast-report.md
+          grep -q 'Safe rewrite' lockcast-report.md
+          grep -q 'CONCURRENTLY' lockcast-report.md
+      - name: One sticky pull request comment
+        if: github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          set -euo pipefail
+          n=$(gh api "repos/$GITHUB_REPOSITORY/issues/$PR/comments" --paginate --jq '[.[] | select(.body | startswith("<!-- lockcast -->"))] | length')
+          echo "lockcast comments: $n"
+          test "$n" = "1"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: lockcast-self-test-report
+          path: |
+            lockcast-report.md
+            lockcast-report.json
