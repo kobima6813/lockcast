@@ -6,7 +6,7 @@ name: publish
 on:
   push:
     tags:
-      - "v*"
+      - "v*.*.*"  # PyPI releases only; v1 is the GitHub Action major tag
 
 permissions:
   contents: read
