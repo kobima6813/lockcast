@@ -128,12 +128,17 @@ database: it assumes 160 MB/s, errs towards flagging, and is for a first look, n
 [Flyway, dbmate, goose and other SQL-file tools](docs/guides/flyway.md), [Rails](docs/guides/rails.md),
 [Django](docs/guides/django.md). Questions: [FAQ](docs/FAQ.md). Security and what touches your database: [SECURITY.md](SECURITY.md).
 
-### GitHub Actions
+### GitHub Action
+
+The composite action is [`action.yml`](action.yml) at the repository root:
 
 ```yaml
 jobs:
   lockcast:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
     services:
       postgres:
         image: postgres:16          # production's major version
@@ -142,16 +147,22 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with: { fetch-depth: 0 }
-      - uses: kobima6813/lockcast@v0.11.2   # the repository this code is pushed to
+      - uses: kobima6813/lockcast@v1
         with:
           twin-dsn: postgresql://postgres:twin@localhost:5432/postgres
-          paths: migrations
           budget: 1s
+          fail-on: dangerous
 ```
 
-The action (`action.yml` in this repository) checks the SQL files the pull request adds or changes, posts one comment and keeps it
-updated, and writes a JSON report (and SARIF with a Team license). On a **private** repository the Action needs a Team
-license key (`license-key:`); without one it prints a warning, checks nothing and exits 0. Full example: [docs/github-actions.yml](docs/github-actions.yml).
+`uses: kobima6813/lockcast@v1` is the pin to use. This repository does not create that tag or a GitHub release; GitHub resolves `@v1` only after a `v1` tag exists. The file it runs is the root `action.yml`.
+
+The action installs `lockcast` from PyPI (`version` pins a release; empty installs the latest), finds the `.sql` files the pull request adds or changes, and runs `lockcast check`. The default search list is `migrations`, `prisma/migrations`, `drizzle`, `db/migrate`, `db/migration`, `db/migrations`, `supabase/migrations` and `src/main/resources/db/migration`. `paths` replaces that list and accepts globs. Only `.sql` files are checked.
+
+The service container is the scratch twin. Omit `twin-dsn` for a rough no-twin estimate (160 MB/s, errs toward flagging). That estimate is a first look, not a measured forecast. Never pass a production DSN.
+
+It posts one pull request comment and updates that same comment on later runs. The comment is the Markdown report: the verdict (`SAFE`, `DANGEROUS` or `FAILS`), which lock each statement holds, the forecast stall and its range, and the rewrite when the free check produces one. The same report is written to the job summary. `fail-on` is `dangerous` (fail the job), `fails` (fail only when the migration would error) or `never`.
+
+`license-key` is optional. Pass it from a secret. The action masks it and does not print it. Public repositories run the free check with no key. On a private repository the action needs a Team key; without one it warns, checks nothing and exits 0. A valid key also writes SARIF. Full example: [docs/github-actions.yml](docs/github-actions.yml). This repository runs the action against [docs/examples/ci/create_index_orders.sql](docs/examples/ci/create_index_orders.sql) in [`.github/workflows/action-self-test.yml`](.github/workflows/action-self-test.yml).
 
 ### How the file is run matters
 

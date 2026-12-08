@@ -4,6 +4,8 @@ All notable changes. Dates are from the development history.
 
 ## Unreleased
 
+- GitHub Action: install lockcast from PyPI (`version`, default the latest release) instead of the action's own tree. Search the usual migration directories, and accept path globs. Write the Markdown report to the job summary as well as one updated pull request comment. Mask an optional Team license key and do not print it. A workflow runs the action on a sample migration.
+
 ## 0.11.2 (2026-12-05)
 
 - README: drop a broken link to `bench/queue/`, which is not in this repository. The lock-queue forecast table stays; the traffic scripts and raw result files are not shipped here.

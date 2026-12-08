@@ -12,3 +12,5 @@ profile of the benchmark's 9.2 GB database and a scratch server on the same mach
 
 `.txt` is the terminal output, `.md` the pull request comment, `.html` the standalone page, `.json`
 and `.sarif` the machine-readable reports.
+
+`ci/create_index_orders.sql` is the migration the GitHub Action self-test checks. It is not one of the benchmark reports above.
