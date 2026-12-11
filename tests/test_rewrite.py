@@ -26,7 +26,7 @@ def texts(rw):
 def test_plain_index_becomes_concurrent(toy_profile):
     rw = rewrite("CREATE INDEX invoices_ref_idx ON invoices (ref);", toy_profile)
     assert rw.changed
-    assert "CREATE INDEX CONCURRENTLY invoices_ref_idx ON invoices (ref)" in texts(rw)
+    assert "CREATE INDEX CONCURRENTLY IF NOT EXISTS invoices_ref_idx ON invoices (ref)" in texts(rw)
     assert rw.sql().startswith("-- lockcast: no-transaction")
 
 
@@ -67,7 +67,7 @@ def test_set_not_null_on_a_column_that_already_is_stays(toy_profile):
 def test_unique_constraint_is_built_concurrently_then_attached(toy_profile):
     rw = rewrite("ALTER TABLE invoices ADD CONSTRAINT invoices_ref_key UNIQUE (ref);", toy_profile)
     t = texts(rw)
-    assert "CREATE UNIQUE INDEX CONCURRENTLY invoices_ref_key ON invoices (ref)" in t
+    assert "CREATE UNIQUE INDEX CONCURRENTLY IF NOT EXISTS invoices_ref_key ON invoices (ref)" in t
     assert t[-1] == "ALTER TABLE invoices ADD CONSTRAINT invoices_ref_key UNIQUE USING INDEX invoices_ref_key"
 
 
