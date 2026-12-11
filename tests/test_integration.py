@@ -179,8 +179,14 @@ def test_new_foreign_key_is_measured_not_rejected(prod):
     assert fr.verdict == "dangerous", fr.error
     assert {e.table for e in fr.episodes if e.blocks == "write"} == {"public.invoices", "public.accounts"}
     assert any(f.code == "assumed-referential" for f in fr.findings)
-    assert fr.fix["status"] == "verified", fr.fix
-    assert "NOT VALID" in fr.fix["sql"]
+    # The blocking step of the rewrite is the NOT VALID catalog lock, about 2 ms on a quiet host.
+    # A 10 ms budget calls that verified. On a slow runner the same lock is over the budget or inside
+    # the borderline band, so the status is partial: equivalent rewrite, still not under budget
+    # (the 17 min CI job). A rewrite that still blocked for the whole scan would not be shorter.
+    assert fr.fix["status"] in ("verified", "partial"), fr.fix
+    assert fr.fix["schema_identical"] and fr.fix["data_identical"], fr.fix
+    assert "NOT VALID" in fr.fix["sql"] and "VALIDATE CONSTRAINT" in fr.fix["sql"]
+    assert fr.fix["worst_seconds"] < fr.worst_seconds, (fr.worst_seconds, fr.fix)
 
 
 def test_new_unique_key_with_duplicates_in_statistics(prod):
@@ -288,10 +294,19 @@ def test_twin_server_that_looks_like_production_is_warned_about(prod):
 
 
 def _kill9_a_running_check(prof, prefix, tmp_path):
-    """start a real `lockcast check`, SIGKILL it once its scratch databases exist; returns the names left behind"""
+    """Start a real `lockcast check` and SIGKILL it once a working scratch database is marked.
+
+    The name shows up when CREATE DATABASE commits, and the owner comment a moment later.
+    Cleanup skips a database with no mark, so killing in that gap leaves a `_w` clone the
+    dry-run does not list while the already-marked `_t` template is listed. Freeze the
+    process once the working clone is marked, and kill only when every scratch database
+    carries a mark, so a new one cannot appear unmarked underneath the kill.
+    """
     import signal
     import subprocess
     import sys
+
+    from lockcast.twin import parse_mark
     pf = tmp_path / "p.json"
     P.save(prof, str(pf))
     mig = tmp_path / "m.sql"
@@ -301,17 +316,47 @@ def _kill9_a_running_check(prof, prefix, tmp_path):
     proc = subprocess.Popen([sys.executable, "-m", "lockcast", "check", "--profile", str(pf), "--twin-dsn", DSN, "--prefix", prefix,
                              str(mig)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env=env)
     admin = connect(DSN, autocommit=True)
+
+    def scratch():
+        return admin.execute(
+            "SELECT datname, shobj_description(oid, 'pg_database') FROM pg_database WHERE datname LIKE %s",
+            (prefix + "_%",)).fetchall()
+
+    def signal_if_alive(sig):
+        if proc.poll() is not None:
+            return False
+        try:
+            proc.send_signal(sig)
+        except ProcessLookupError:
+            return False
+        return True
+
     try:
-        for _ in range(600):
-            names = [r[0] for r in admin.execute("SELECT datname FROM pg_database WHERE datname LIKE %s", (prefix + "_%",)).fetchall()]
-            if any("_w" in n for n in names) or proc.poll() is not None:
+        deadline = time.time() + 90
+        while time.time() < deadline and proc.poll() is None:
+            rows = scratch()
+            if not any("_w" in name and parse_mark(comment) for name, comment in rows):
+                time.sleep(0.05)
+                continue
+            if not signal_if_alive(signal.SIGSTOP):
                 break
-            time.sleep(0.1)
-        proc.send_signal(signal.SIGKILL)
-        proc.wait()
+            rows = scratch()
+            if rows and all(parse_mark(comment) for _, comment in rows):
+                break
+            signal_if_alive(signal.SIGCONT)
+            time.sleep(0.05)
+        if proc.poll() is None:
+            proc.send_signal(signal.SIGKILL)
+        proc.wait(timeout=30)
         time.sleep(0.5)
-        return [r[0] for r in admin.execute("SELECT datname FROM pg_database WHERE datname LIKE %s", (prefix + "_%",)).fetchall()]
+        return [name for name, _ in scratch()]
     finally:
+        if proc.poll() is None:
+            try:
+                proc.send_signal(signal.SIGKILL)
+            except ProcessLookupError:
+                pass
+            proc.wait(timeout=30)
         admin.close()
 
 
