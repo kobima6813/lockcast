@@ -20,6 +20,7 @@ from pglast import ast, parse_sql
 from pglast.enums import AlterTableType, BoolExprType, ConstrType, DropBehavior, ObjectType, ReindexObjectType
 from pglast.stream import RawStream
 
+from . import cleanup as _cleanup
 from .sqlsplit import Statement, quote_ident
 
 BATCH_ROWS = 10_000
@@ -208,6 +209,11 @@ class Rewrite:
     notes: list[str] = field(default_factory=list)
     manual: list[str] = field(default_factory=list)       # hazards with no automatic rewrite
     volatile_columns: list[str] = field(default_factory=list)   # values differ run to run by design
+    cleanups: list[dict] = field(default_factory=list)    # what a failed concurrent build could leave behind
+
+    def cleanup_sql(self) -> str:
+        """The failure cleanup as runnable SQL (the generated file carries it commented out)."""
+        return _cleanup.cleanup_script(self.cleanups)
 
     def sql(self, lock_timeout: str = "2s") -> str:
         lines = ["-- lockcast: no-transaction",
@@ -225,6 +231,9 @@ class Rewrite:
             text = retry_wrap(text, lock_timeout)
             lines.append(text.rstrip().rstrip(";") + ";")
             lines.append("")
+        tail = _cleanup.cleanup_section(self.cleanups)
+        if tail:
+            lines.extend(tail + [""])
         return "\n".join(lines).rstrip() + "\n"
 
 
@@ -402,15 +411,20 @@ def propose(statements: list[Statement], forecasts: list, profile: dict, learned
 
     def concurrent_index(sql: str, why: str):
         rw.steps.append(Step("SET lock_timeout = 0", "a concurrent build waits for old transactions instead of failing"))
-        m = re.search(r"INDEX\s+CONCURRENTLY\s+(?:IF\s+NOT\s+EXISTS\s+)?(\"?\w+\"?)", sql, re.I)
-        if m:
-            name = m.group(1)
-            rw.steps.append(Step(f"DROP INDEX CONCURRENTLY IF EXISTS {name}",
-                                 "a cancelled concurrent build can leave an invalid index of this name"))
-            bare = name.strip('"')
-            rw.steps.append(Step(f"DROP INDEX CONCURRENTLY IF EXISTS {bare}_ccnew",
-                                 "an in-progress concurrent build is named <index>_ccnew"))
-        rw.steps.append(Step(sql, why))
+        # No DROP here: a name says nothing about whether an index is valid, and dropping by name on a
+        # rerun could remove an index an earlier run built. Reruns skip an index that exists
+        # (IF NOT EXISTS); after a failed build the guard stops the script and points at the
+        # separate failure cleanup at the end of the file, which drops only what Postgres marks invalid.
+        sql = _cleanup.with_if_not_exists(sql)
+        target = _cleanup.build_target(sql)
+        if target:
+            rw.cleanups.append(target)
+        why2 = (why + "; " if why else "") + "safe to rerun: an index with this name that already exists is kept"
+        rw.steps.append(Step(sql, why2 if target and target["kind"] == "create" else why))
+        guard = _cleanup.guard_sql(target) if target else None
+        if guard:
+            rw.steps.append(Step(guard, "stops here if that index is left INVALID by an earlier failed build "
+                                        "(see the failure cleanup at the end of this file)"))
         # back to the file's timeout (not RESET, which would leave the next ACCESS EXCLUSIVE
         # step with the server default, usually no timeout at all)
         rw.steps.append(Step(_RESTORE_TIMEOUT))
@@ -459,8 +473,11 @@ def propose(statements: list[Statement], forecasts: list, profile: dict, learned
             if not has_conc and pg_version >= 120000 and node.kind in (
                     ReindexObjectType.REINDEX_OBJECT_INDEX, ReindexObjectType.REINDEX_OBJECT_TABLE):
                 what = "INDEX" if node.kind == ReindexObjectType.REINDEX_OBJECT_INDEX else "TABLE"
-                rw.steps.append(Step(f"REINDEX {what} CONCURRENTLY {_rel_sql(node.relation)}",
-                                     "rebuilds beside the old index; reads and writes continue"))
+                rsql = f"REINDEX {what} CONCURRENTLY {_rel_sql(node.relation)}"
+                rw.steps.append(Step(rsql, "rebuilds beside the old index; reads and writes continue"))
+                tgt = _cleanup.build_target(rsql)
+                if tgt:
+                    rw.cleanups.append(tgt)
                 rw.changed = True
             else:
                 keep(st)

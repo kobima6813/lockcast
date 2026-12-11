@@ -131,7 +131,8 @@ def test_safe_rewrite_of_an_index_is_proven(prod):
     prof, _ = prod
     _, fr = check(prof, "CREATE INDEX invoices_ref_idx ON invoices (ref);", budget=0.02, fix=True)
     assert fr.fix["status"] == "verified", fr.fix
-    assert "CREATE INDEX CONCURRENTLY invoices_ref_idx" in fr.fix["sql"]
+    assert "CREATE INDEX CONCURRENTLY IF NOT EXISTS invoices_ref_idx" in fr.fix["sql"]
+    assert "DROP INDEX" not in "\n".join(l for l in fr.fix["sql"].splitlines() if not l.startswith("--"))
     assert fr.fix["schema_identical"] and fr.fix["worst_seconds"] < fr.worst_seconds
 
 

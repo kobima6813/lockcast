@@ -25,6 +25,7 @@ from pglast import ast, parse_sql
 from pglast.enums import A_Expr_Kind, BoolExprType, NullTestType, SortByDir
 from pglast.stream import RawStream
 
+from . import cleanup as _cleanup
 from .pgconn import connect
 from .twin import TwinBuilder, plan_twin, planner_settings, session_settings
 from .verify import diff_fingerprints, schema_fingerprint
@@ -824,8 +825,10 @@ class Tuner:
             ver = self.verify(wl, chosen, uses, res, prod_base) if chosen else {"ok": True, "statements": []}
         sugg, withheld = [], []
         plan_lines = ["-- lockcast tune: zero-downtime apply plan. Run outside a transaction.",
-                      "-- Each index is built with CREATE INDEX CONCURRENTLY; a failed build leaves an INVALID",
-                      "-- index which the next DROP INDEX CONCURRENTLY IF EXISTS removes before retrying.", ""]
+                      "-- Each index is built with CREATE INDEX CONCURRENTLY IF NOT EXISTS, so running the plan again",
+                      "-- keeps an index that is already built. A failed build can leave an INVALID index: the plan then",
+                      "-- stops with an error; use the separate failure cleanup at the end of this file.", ""]
+        cleanup_targets = []
         for c in chosen:
             cost = self.ddl_cost(c)
             served = sorted(i for i in range(len(wl)) if (c.name, i) in prod_with and prod_with[(c.name, i)] <= best[i] + 1e-12)
@@ -855,8 +858,13 @@ class Tuner:
             plan_lines += [f"-- {c.name}: serves statements {served}; plain build would block writes ~{cost['plain_stall_s']:.2f}s; "
                            f"concurrent build ~{(cost.get('cic_total_s') or 0):.1f}s",
                            "SET lock_timeout = '0';",
-                           f"DROP INDEX CONCURRENTLY IF EXISTS {q(c.name)};",
-                           c.ddl(concurrently=True) + ";", ""]
+                           _cleanup.with_if_not_exists(c.ddl(concurrently=True)) + ";"]
+            tgt = _cleanup.build_target(c.ddl(concurrently=True))
+            if tgt:
+                cleanup_targets.append(tgt)
+                plan_lines += [_cleanup.guard_sql(tgt) + ";"]
+            plan_lines += [""]
+        plan_lines += _cleanup.cleanup_section(cleanup_targets)
         return {"workload": wl, "candidates": [{"name": c.name, "ddl": c.ddl(), "from": sorted(c.sources)} for c in cands],
                 "suggestions": sugg, "withheld": withheld, "verification": ver, "plan_sql": "\n".join(plan_lines),
                 "result_flags": result_flags + [{"i": x["i"], "final": True} for x in ver.get("statements", [])
