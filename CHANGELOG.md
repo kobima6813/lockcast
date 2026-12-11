@@ -4,6 +4,8 @@ All notable changes. Dates are from the development history.
 
 ## Unreleased
 
+## 0.11.3 (2026-12-11)
+
 - Fix: the safe-rewrite SQL (and `lockcast tune`'s apply plan) no longer drops indexes by name before a concurrent build. The old `DROP INDEX CONCURRENTLY IF EXISTS <name>` and `<name>_ccnew` lines could drop a valid index that an earlier run had already built when the file was run again. The build is now `CREATE INDEX CONCURRENTLY IF NOT EXISTS`, so a rerun keeps an index that exists, followed by a guard that stops with a clear error if that index is INVALID after a failed build. Failure cleanup is a separate, commented-out section at the end of the file: a query that returns `DROP INDEX CONCURRENTLY` only for an index on the named table that Postgres marks invalid (`pg_index.indisvalid = false`) and that no running build is still creating. `REINDEX ... CONCURRENTLY` rewrites get the same cleanup for `_ccnew` leftovers, selected by invalidity as well as the suffix.
 - GitHub Action: install lockcast from PyPI (`version`, default the latest release) instead of the action's own tree. Search the usual migration directories, and accept path globs. Write the Markdown report to the job summary as well as one updated pull request comment. Mask an optional Team license key and do not print it. A workflow runs the action on a sample migration.
 

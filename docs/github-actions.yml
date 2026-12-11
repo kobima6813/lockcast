@@ -36,7 +36,7 @@ jobs:
           twin-dsn: postgresql://postgres:twin@localhost:5432/postgres
           budget: 1s
           fail-on: dangerous          # dangerous | fails | never
-          # version: "0.11.2"        # omit to install the latest lockcast from PyPI
+          # version: "0.11.3"        # omit to install the latest lockcast from PyPI
           # license-key: ${{ secrets.LOCKCAST_LICENSE }}
           # Optional. Public repositories and the free check need no key. Private repositories need a Team key
           # or the action warns, checks nothing and exits 0. The key is masked and not printed.
