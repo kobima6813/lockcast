@@ -4,6 +4,9 @@ All notable changes. Dates are from the development history.
 
 ## Unreleased
 
+- Fix: the safe rewrite no longer emits SQL that Postgres rejects on partitioned tables. `CREATE INDEX` / `DROP INDEX` on a partitioned parent were turned into `CONCURRENTLY` ("cannot create index on partitioned table ... concurrently"), a `UNIQUE` / `PRIMARY KEY` on one into a concurrent index plus `USING INDEX`, and a foreign key on one into `NOT VALID` + `VALIDATE` ("cannot add NOT VALID foreign key on partitioned table"). These are now left as written, with a manual note describing the per-partition procedure.
+- Tests: two integration tests that failed intermittently on shared CI runners measure robustly. The index-build forecast test takes the median of three forecasts and of three real builds and also checks the forecast's own range. The batched-backfill test requires the rewrite to be equivalent and to cut the longest stall at least 5x, and requires the absolute 50 ms budget only when the engine reports "verified".
+
 ## 0.11.3 (2026-12-11)
 
 - Fix: the safe-rewrite SQL (and `lockcast tune`'s apply plan) no longer drops indexes by name before a concurrent build. The old `DROP INDEX CONCURRENTLY IF EXISTS <name>` and `<name>_ccnew` lines could drop a valid index that an earlier run had already built when the file was run again. The build is now `CREATE INDEX CONCURRENTLY IF NOT EXISTS`, so a rerun keeps an index that exists, followed by a guard that stops with a clear error if that index is INVALID after a failed build. Failure cleanup is a separate, commented-out section at the end of the file: a query that returns `DROP INDEX CONCURRENTLY` only for an index on the named table that Postgres marks invalid (`pg_index.indisvalid = false`) and that no running build is still creating. `REINDEX ... CONCURRENTLY` rewrites get the same cleanup for `_ccnew` leftovers, selected by invalidity as well as the suffix.
