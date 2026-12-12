@@ -13,7 +13,7 @@ from lockcast.tune import Candidate
 
 
 def test_version_is_0105():
-    assert __version__ == "0.11.3"   # v0.10.6: F1-F4 (twin integrity, rehearsal budget, M2 growth cap, strict column)
+    assert __version__ == "0.11.4"   # v0.10.6: F1-F4 (twin integrity, rehearsal budget, M2 growth cap, strict column)
 
 
 def test_clock_prefers_raw_stall():

@@ -4,6 +4,8 @@ All notable changes. Dates are from the development history.
 
 ## Unreleased
 
+## 0.11.4 (2026-12-12)
+
 - Fix: the safe rewrite no longer emits SQL that Postgres rejects on partitioned tables. `CREATE INDEX` / `DROP INDEX` on a partitioned parent were turned into `CONCURRENTLY` ("cannot create index on partitioned table ... concurrently"), a `UNIQUE` / `PRIMARY KEY` on one into a concurrent index plus `USING INDEX`, and a foreign key on one into `NOT VALID` + `VALIDATE` ("cannot add NOT VALID foreign key on partitioned table"). These are now left as written, with a manual note describing the per-partition procedure.
 - Tests: two integration tests that failed intermittently on shared CI runners measure robustly. The index-build forecast test takes the median of three forecasts and of three real builds and also checks the forecast's own range. The batched-backfill test requires the rewrite to be equivalent and to cut the longest stall at least 5x, and requires the absolute 50 ms budget only when the engine reports "verified".
 

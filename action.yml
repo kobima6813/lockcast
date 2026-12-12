@@ -44,7 +44,7 @@ inputs:
     required: false
     default: ""
   version:
-    description: lockcast version to install from PyPI, such as 0.11.3. Empty or latest installs the current release.
+    description: lockcast version to install from PyPI, such as 0.11.4. Empty or latest installs the current release.
     required: false
     default: ""
   python-version:
@@ -75,7 +75,7 @@ runs:
           # a version is a PyPI version, never a shell snippet
           case "$ver" in
             *[!0-9A-Za-z._+-]*)
-              echo "::error title=lockcast::version must be a PyPI version such as 0.11.3, or empty for the latest release. Nothing was installed."
+              echo "::error title=lockcast::version must be a PyPI version such as 0.11.4, or empty for the latest release. Nothing was installed."
               exit 3
               ;;
           esac
