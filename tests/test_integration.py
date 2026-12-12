@@ -425,8 +425,11 @@ def test_ctrl_c_during_pg_dump_leaves_no_partial_profile_and_exits_130(prod, tmp
     out.write_text('{"old": "good profile"}')
     env = {k: v for k, v in os.environ.items() if k != "PYTHONPATH"}
     env["PYTHONPATH"] = os.path.join(os.path.dirname(__file__), "..", "src")
+    # A parent started in the background (`cmd &`) has SIGINT ignored, and the child would inherit
+    # that and never see the Ctrl-C this test sends; restore the default as a terminal would have it.
     proc = subprocess.Popen([sys.executable, "-m", "lockcast", "profile", "--dsn", dsn, "-o", str(out), "--pg-dump", str(slow)],
-                            stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, env=env)
+                            stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, env=env,
+                            preexec_fn=lambda: signal.signal(signal.SIGINT, signal.SIG_DFL))
     for _ in range(300):
         if marker.exists():
             break
