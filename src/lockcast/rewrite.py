@@ -300,6 +300,32 @@ def _rel_sql(rv) -> str:
     return ".".join(quote_ident(p) for p in parts)
 
 
+def _partitioned(t: dict | None) -> bool:
+    """A partitioned parent: Postgres has no CONCURRENTLY index build or drop on it, and no
+    NOT VALID foreign key (up to 17). Its partitions are separate tables."""
+    return bool(t) and t.get("kind") == "p"
+
+
+_PARTITIONED_INDEX_NOTE = ("line {line}: {rel} is a partitioned table; Postgres cannot build or drop its index "
+                           "CONCURRENTLY. Create the index ON ONLY the parent, build it CONCURRENTLY on each "
+                           "partition, then ALTER INDEX ... ATTACH PARTITION each one.")
+
+
+def _index_on_partitioned(tables: dict, obj) -> str | None:
+    """The partitioned table that owns index ``obj`` (a DROP INDEX name list), if the profile knows it."""
+    parts = obj if isinstance(obj, (list, tuple)) else (getattr(obj, "items", None) or ())
+    names = [n.sval for n in parts if getattr(n, "sval", None) is not None]
+    if not names:
+        return None
+    iname, schema = names[-1], (names[-2] if len(names) > 1 else None)
+    for key, t in tables.items():
+        if not _partitioned(t) or (schema and t.get("schema") != schema):
+            continue
+        if any(ix.get("name") == iname for ix in t.get("indexes") or ()):
+            return key
+    return None
+
+
 def _col(t: dict | None, name: str) -> dict | None:
     if not t:
         return None
@@ -452,6 +478,10 @@ def propose(statements: list[Statement], forecasts: list, profile: dict, learned
             if node.concurrent or k in new_tables or k not in tables:
                 keep(st)
                 continue
+            if _partitioned(tables.get(k)):
+                rw.manual.append(_PARTITIONED_INDEX_NOTE.format(line=st.line, rel=k))
+                keep(st)
+                continue
             n2 = copy.deepcopy(node)
             n2.concurrent = True
             concurrent_index(_deparse(n2), "built without blocking writes")
@@ -459,7 +489,11 @@ def propose(statements: list[Statement], forecasts: list, profile: dict, learned
             continue
 
         if isinstance(node, ast.DropStmt) and node.removeType == ObjectType.OBJECT_INDEX and not node.concurrent:
-            if len(node.objects) == 1 and node.behavior == DropBehavior.DROP_RESTRICT:
+            on_parent = _index_on_partitioned(tables, node.objects[0]) if len(node.objects) == 1 else None
+            if on_parent:
+                rw.manual.append(_PARTITIONED_INDEX_NOTE.format(line=st.line, rel=on_parent))
+                keep(st)
+            elif len(node.objects) == 1 and node.behavior == DropBehavior.DROP_RESTRICT:
                 n2 = copy.deepcopy(node)
                 n2.concurrent = True
                 rw.steps.append(Step(_deparse(n2), "does not take ACCESS EXCLUSIVE on the table"))
@@ -545,6 +579,12 @@ def propose(statements: list[Statement], forecasts: list, profile: dict, learned
                 d = getattr(cmd, "def_", None)
                 sub = cmd.subtype
                 if sub == AlterTableType.AT_AddConstraint and isinstance(d, ast.Constraint):
+                    if d.contype == ConstrType.CONSTR_FOREIGN and not d.skip_validation and _partitioned(t):
+                        pending.append(cmd)
+                        rw.manual.append(f"line {st.line}: {k} is a partitioned table; Postgres does not allow a NOT VALID "
+                                         "foreign key on it, so the check cannot be split. Add the key on each partition "
+                                         "NOT VALID, VALIDATE them, then add it to the parent.")
+                        continue
                     if d.contype in (ConstrType.CONSTR_FOREIGN, ConstrType.CONSTR_CHECK) and not d.skip_validation:
                         ctype = "f" if d.contype == ConstrType.CONSTR_FOREIGN else "c"
                         cols = _names(d.fk_attrs) if ctype == "f" else []
@@ -566,6 +606,11 @@ def propose(statements: list[Statement], forecasts: list, profile: dict, learned
                         rw.steps.append(Step(f"ALTER TABLE {rel} VALIDATE CONSTRAINT {quote_ident(name)}",
                                              "existing rows are checked while reads and writes continue"))
                         rw.changed = True
+                        continue
+                    if d.contype in (ConstrType.CONSTR_UNIQUE, ConstrType.CONSTR_PRIMARY) and not d.indexname and d.keys \
+                            and _partitioned(t):
+                        pending.append(cmd)
+                        rw.manual.append(_PARTITIONED_INDEX_NOTE.format(line=st.line, rel=k))
                         continue
                     if d.contype in (ConstrType.CONSTR_UNIQUE, ConstrType.CONSTR_PRIMARY) and not d.indexname and d.keys:
                         cols = _names(d.keys)
@@ -702,7 +747,7 @@ def propose(statements: list[Statement], forecasts: list, profile: dict, learned
                                          "backfill in batches.")
                     pending.append(cmd)
                     continue
-                if sub == AlterTableType.AT_AlterColumnType and rewrote:
+                if sub == AlterTableType.AT_AlterColumnType and rewrote and not _partitioned(t):
                     typ = None
                     dtyp = getattr(cmd, "def_", None)
                     if dtyp is not None and getattr(dtyp, "typeName", None) is not None:
@@ -768,6 +813,9 @@ def propose(statements: list[Statement], forecasts: list, profile: dict, learned
                 for inner in idx_nodes:
                     k = _key_of(tables, inner.relation, new_tables)
                     if inner.concurrent or k in new_tables or (k is not None and k not in tables):
+                        continue
+                    if _partitioned(tables.get(k)):
+                        rw.manual.append(_PARTITIONED_INDEX_NOTE.format(line=st.line, rel=k))
                         continue
                     n2 = copy.deepcopy(inner)
                     n2.concurrent = True
