@@ -110,6 +110,10 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--watch", type=parse_duration, default=0.0, metavar="DURATION",
                    help="also sample lock holders for this long, to forecast lock-queue waits (for example 60s)")
     p.add_argument("--pg-dump", default="pg_dump", help="pg_dump binary (must be at least the server's version)")
+    p.add_argument("--temp-table-probes", action="store_true",
+                   help="also run sequential-scan and update host probes on production, using pg_temp tables only "
+                        "(CREATE TEMP TABLE, VACUUM, UPDATE of those temp tables). Off by default: profile stays "
+                        "read-only and measures CPU only. Needs a writable session, not a replica.")
     p.add_argument("-q", "--quiet", action="store_true")
 
     cl = sub.add_parser("cleanup", help="list (and with --yes drop) scratch databases left on the twin server by killed runs")
@@ -145,7 +149,8 @@ def build_parser() -> argparse.ArgumentParser:
                         "at check time and runs a duplicate-key check before a UNIQUE build (READ ONLY, lock_timeout 100ms)")
     c.add_argument("--speed-factor", type=float,
                    help="production seconds per twin-host second (default: the profile's host benchmark compared with one "
-                        "taken on the twin host now; 2.0 means production is twice as slow)")
+                        "taken on the twin host now; profile measures CPU only unless --temp-table-probes was used; "
+                        "2.0 means production is twice as slow)")
     c.add_argument("--no-fix", action="store_true", help="do not generate and verify a safe rewrite")
     c.add_argument("--fail-on", choices=["dangerous", "fails", "never"], default="dangerous")
     c.add_argument("--keep-twin", action="store_true", help="leave the twin databases in place (faster next run)")
@@ -339,7 +344,8 @@ def cmd_profile(a) -> int:
         print(f"lockcast: error: cannot write the profile to '{a.output}' (not a file, or the folder does not exist or "
               f"is not writable)", file=sys.stderr)
         return EXIT_ERROR
-    prof = P.collect(dsn, redact=a.redact, watch_seconds=a.watch, pg_dump=a.pg_dump, progress=say)
+    prof = P.collect(dsn, redact=a.redact, watch_seconds=a.watch, pg_dump=a.pg_dump, progress=say,
+                     temp_table_probes=bool(getattr(a, "temp_table_probes", False)))
     P.save(prof, a.output)
     tables = prof["tables"]
     kept = sum(1 for t in tables.values() for c in t["columns"] if not c["stats"].get("redacted"))

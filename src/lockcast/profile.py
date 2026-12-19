@@ -7,6 +7,10 @@ that decide how DDL performs, and optionally a short sample of who holds locks f
 Nothing here reads a row of user data. Value samples that Postgres already keeps in
 pg_stats (most common values, histogram bounds) are dropped for columns that look
 sensitive, and can be dropped for all columns with ``redact="all"``.
+
+The session is read-only (``default_transaction_read_only = on``). The host-speed
+benchmark on production is a CPU ``SELECT`` only. Temp-table probes run on the twin
+host, or on production only with ``temp_table_probes=True``.
 """
 from __future__ import annotations
 
@@ -342,8 +346,12 @@ def dump_schema(dsn: str, section: str, pg_dump: str = "pg_dump", timeout: int =
 
 def collect(dsn: str, redact: str = "auto", watch_seconds: float = 0.0, watch_interval: float = 0.25,
             pg_dump: str = "pg_dump", schema_pre: str | None = None, schema_post: str | None = None,
-            progress=None) -> dict:
-    """Build the profile dict. Runs catalog and statistics queries only, in a read-only session."""
+            progress=None, temp_table_probes: bool = False) -> dict:
+    """Build the profile dict. Runs catalog and statistics queries only, in a read-only session.
+
+    The host-speed benchmark is a read-only CPU ``SELECT`` unless ``temp_table_probes`` is true
+    (``lockcast profile --temp-table-probes``), which additionally creates ``pg_temp`` tables.
+    """
     say = progress or (lambda *_: None)
     conn = connect(dsn, autocommit=True, app="lockcast-profile")
     conn.execute("SET default_transaction_read_only = on")
@@ -460,10 +468,16 @@ def collect(dsn: str, redact: str = "auto", watch_seconds: float = 0.0, watch_in
         prof["workload"] = watch(conn, by_oid, watch_seconds, watch_interval)
     prof["replication"] = read_replication(conn)
     conn.close()
-    say("host-speed benchmark (temp tables only)")
     from .hostbench import run_probes_robust
-    # v9: same robust protocol as the twin side (3 rounds x best of 5), so the factor compares like with like
-    prof["host_benchmark"] = run_probes_robust(dsn, rounds=3, repeats=5)
+    # v9: same robust protocol as the twin side (3 rounds x best of 5), so the factor compares like with like.
+    # v0.11.5: production default is the read-only CPU probe. seq/upd temp-table probes run on the twin;
+    # speed_factor() uses the probes both sides measured. Opt in with temp_table_probes for the old trio.
+    if temp_table_probes:
+        say("host-speed benchmark (pg_temp tables; --temp-table-probes)")
+        prof["host_benchmark"] = run_probes_robust(dsn, rounds=3, repeats=5, temp_tables=True)
+    else:
+        say("host-speed benchmark (read-only CPU probe)")
+        prof["host_benchmark"] = run_probes_robust(dsn, rounds=3, repeats=5, temp_tables=False)
     return _decode_tree(prof)
 
 

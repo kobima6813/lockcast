@@ -1,8 +1,9 @@
 # FAQ
 
 **Does lockcast connect to my production database?**
-Only `lockcast profile` does, with catalog and statistics queries in a read-only session, no rows. `check` runs on a
-scratch Postgres. See [../SECURITY.md](../SECURITY.md).
+Only `lockcast profile` does, with catalog and statistics queries in a read-only session, no rows. The host-speed
+sample on production is a CPU `SELECT`; temp-table probes run on the twin, or on production only with
+`--temp-table-probes`. `check` runs on a scratch Postgres. See [../SECURITY.md](../SECURITY.md).
 
 **How accurate is it?**
 On a preregistered test of 87 migrations from 12 open-source projects: it flagged 45 of 45 migrations that stalled for 1 s
@@ -34,8 +35,9 @@ Prisma and Drizzle output; the Rails and Django guides are not yet backed by a t
 The benchmark ran on 17.12. The code is written for 13 and later.
 
 **Will it work on a different machine than production?**
-The twin's seconds are scaled to production's with a speed factor. By default lockcast compares a small benchmark taken
-when you ran `profile` with one taken on the twin host, and with `--probe-dsn` it measures the ratio again at check time.
+The twin's seconds are scaled to production's with a speed factor. By default lockcast compares a read-only CPU
+benchmark taken when you ran `profile` with the matching probe on the twin host (the twin also times `pg_temp`
+sequential-scan and update probes), and with `--probe-dsn` it measures the CPU ratio again at check time.
 
 **What does it not do?**
 It is not a guarantee. It does not check that a migration is compatible with the running application, it does not see

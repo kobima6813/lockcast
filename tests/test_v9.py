@@ -60,6 +60,17 @@ def test_robust_bench_keeps_fastest_round(monkeypatch):
     assert b["cpu"]["seconds"] == 0.22 and b["seq"]["seconds"] == 0.006 and b["upd"]["seconds"] == 0.009
 
 
+def test_robust_cpu_only_merge_does_not_require_seq_upd(monkeypatch):
+    seq = iter([{"ok": True, "probes": "cpu", "cpu": {"seconds": 0.30}},
+                {"ok": True, "probes": "cpu", "cpu": {"seconds": 0.22}},
+                {"ok": False}])
+    monkeypatch.setattr(hostbench, "run_cpu_probes", lambda *a, **k: next(seq))
+    monkeypatch.setattr(hostbench.time, "sleep", lambda *_: None)
+    b = hostbench.run_probes_robust("x", rounds=3, temp_tables=False)
+    assert b["cpu"]["seconds"] == 0.22
+    assert "seq" not in b and "upd" not in b
+
+
 def test_in_band_rowwrite_flag():
     e = _engine()
     e.opt = NS(policy=NS(budget_for=lambda ep: 1.0))

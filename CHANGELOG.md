@@ -4,6 +4,13 @@ All notable changes. Dates are from the development history.
 
 ## Unreleased
 
+## 0.11.5 (2026-12-19)
+
+- **Safety:** `lockcast profile` is read-only by default. It no longer opens a writable session to `DROP TABLE`, `CREATE TEMP TABLE`, `VACUUM`, or `UPDATE` on production. The host-speed sample is a CPU `SELECT` in a `READ ONLY` transaction (`default_transaction_read_only = on`). Sequential-scan and update probes still run on the twin host. `--temp-table-probes` opts in to those probes on production; it is off by default and needs a writable session.
+- **Safety:** temp-table probes never issue unqualified `DROP TABLE`. `DROP`, `VACUUM`, `UPDATE`, and `SELECT` of the bench tables are qualified `pg_temp.lockcast_bench_seq` / `pg_temp.lockcast_bench_upd`, so a permanent table of the same name is not resolved through `search_path` and dropped. In 0.11.4, `run_probes` used unqualified `DROP TABLE IF EXISTS lockcast_bench_seq` (and `_upd`) before `CREATE TEMP TABLE`; on the first iteration `pg_temp` did not yet hold that name, so Postgres could drop a real user table if the role had `DROP` privilege.
+- Forecasts still work when the profile has no `seq` / `upd` timings: `speed_factor` uses the probes both sides measured (CPU by default), and scan / lag / no-twin estimates keep their existing fallbacks when `host_benchmark.seq` is absent.
+- Docs, CLI help, and `SECURITY.md` now describe what `profile` runs on production versus the twin.
+
 ## 0.11.4 (2026-12-12)
 
 - Fix: the safe rewrite no longer emits SQL that Postgres rejects on partitioned tables. `CREATE INDEX` / `DROP INDEX` on a partitioned parent were turned into `CONCURRENTLY` ("cannot create index on partitioned table ... concurrently"), a `UNIQUE` / `PRIMARY KEY` on one into a concurrent index plus `USING INDEX`, and a foreign key on one into `NOT VALID` + `VALIDATE` ("cannot add NOT VALID foreign key on partitioned table"). These are now left as written, with a manual note describing the per-partition procedure.
