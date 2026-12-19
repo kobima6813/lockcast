@@ -84,7 +84,11 @@ flagged the `UPDATE` as a policy issue. More examples, in every report format:
    only, in a read-only session: table sizes, `pg_stats` per column, the settings that decide how
    DDL performs, the schema from `pg_dump --schema-only`. No row is read. Value samples that
    Postgres already keeps in `pg_stats` are dropped for text and sensitive-looking columns. The
-   result is one JSON file you commit or store as an artifact.
+   host-speed benchmark on production is a read-only CPU `SELECT` (`READ ONLY` transaction). It
+   does not `DROP`, create temp tables, `VACUUM`, or `UPDATE`. Sequential-scan and update probes
+   run later on the twin host, against `pg_temp` tables only. `--temp-table-probes` opts in to
+   those `pg_temp` probes on production as well (writable session required; off by default).
+   The result is one JSON file you commit or store as an artifact.
 2. **Twin** (in CI, on a scratch Postgres). Every table gets its schema; only the tables the
    migration touches get rows, generated from the statistics: row count, widths, null fractions,
    distinct counts, physical ordering, foreign keys valid by construction. Bytes per row are
@@ -313,11 +317,13 @@ synthetic patterns are not production traffic.
 ## What is in the profile
 
 Schema DDL; per table: row count, bytes, indexes, constraints; per column: type, null fraction,
-average width, distinct count, correlation; settings; optionally lock-holder samples. For numeric,
-date and low-cardinality columns the most common values and histogram bounds from `pg_stats` are
-kept, because predicates in migrations depend on them. For text, JSON and columns whose names look
-sensitive they are dropped and only their shape is kept. `--redact all` drops every value sample;
-`--redact none` keeps them all.
+average width, distinct count, correlation; settings; a read-only CPU host-speed sample; optionally
+lock-holder samples. For numeric, date and low-cardinality columns the most common values and
+histogram bounds from `pg_stats` are kept, because predicates in migrations depend on them. For
+text, JSON and columns whose names look sensitive they are dropped and only their shape is kept.
+`--redact all` drops every value sample; `--redact none` keeps them all. `--temp-table-probes`
+adds sequential-scan and update timings from `pg_temp` tables; without it those fields are absent
+and the forecast uses its built-in fallbacks (the twin still measures them on the scratch host).
 
 ## Configuration
 

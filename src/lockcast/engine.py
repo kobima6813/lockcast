@@ -153,7 +153,9 @@ class Engine:
                 key = ("robust", twin_dsn)
                 from . import hostbench as _hb
                 if key not in _hb._CACHE:
-                    _hb._CACHE[key] = run_probes_robust(twin_dsn, rounds=3, repeats=5)
+                    # Twin is a scratch server: full probes (CPU + pg_temp seq/upd). Production profile is CPU-only
+                    # unless --temp-table-probes; speed_factor uses the probes both sides measured.
+                    _hb._CACHE[key] = run_probes_robust(twin_dsn, rounds=3, repeats=5, temp_tables=True)
                 bench = _hb._CACHE[key]
                 self.opt.speed_factor = _sf(profile.get("host_benchmark"), bench)
                 self.log(f"host-speed factor {self.opt.speed_factor:.3f} (production seconds per twin-host second)")

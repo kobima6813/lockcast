@@ -36,6 +36,9 @@ def test_speed_factor_median():
     this = {"cpu": {"seconds": 1.0}, "seq": {"seconds": 2.0}, "upd": {"seconds": 1.0}}
     assert abs(speed_factor(prod, this) - 2.0) < 1e-9
     assert speed_factor(None, this) == 1.0
+    # v0.11.5: default profile stores CPU only; twin still has seq/upd. Overlap is the CPU ratio.
+    prod_cpu = {"cpu": {"seconds": 2.0}}
+    assert abs(speed_factor(prod_cpu, this) - 2.0) < 1e-9
 
 
 def test_range_constants_calibrated_for_90pct():
