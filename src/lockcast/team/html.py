@@ -122,7 +122,9 @@ def render_html(report) -> str:
             fx = fr.fix
             ok = fx.get("status") == "verified"
             P.append(f'<div class="fix{"" if ok else " no"}">')
-            if ok:
+            if fx.get("scope") == "locks-only":
+                P.append("<b>Lock comparison only. This rewrite still overwrites data.</b>")
+            elif ok:
                 P.append(f'<b>Safe rewrite, proven on the twin.</b> {h(fx["summary"].capitalize())}.')
             elif fx.get("status") == "partial":
                 P.append(f'<b>Rewrite, equivalent but still over budget.</b> {h(fx.get("reason", ""))}.')

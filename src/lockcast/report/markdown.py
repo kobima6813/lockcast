@@ -45,18 +45,29 @@ def render_markdown(report) -> str:
             L.append("| Table | What waits | How long | Range | Lock |")
             L.append("|---|---|---:|---|---|")
             for e in sorted(eps, key=lambda x: -x.seconds):
-                lock = f"{e.rows_fraction:.0%} of rows locked" if e.blocks == "row-write" else mode(e.mode)
+                lock = f"{e.rows_fraction:.0%} of rows locked (estimate)" if e.blocks == "row-write" else mode(e.mode)
                 wait = f" + {dur(e.wait['p90'])} queued (p90)" if e.wait and e.wait["p90"] > 0 else ""
                 L.append(f"| {_code(e.table)} | {BLOCKS_WORD[e.blocks]} | **{dur(e.seconds)}**{wait} | {dur(e.lo)} to {dur(e.hi)} | {lock} |")
             L.append("")
         for f in fr.findings:
             where = f"line {f.line}: " if f.line else ""
-            L.append(f"- {MARK[f.level]} {where}{f.message}")
+            msg = _code(f.message) if f.code in ("data-loss", "unverified", "application-compatibility") else f.message
+            L.append(f"- {MARK[f.level]} {where}{msg}")
         if fr.findings:
             L.append("")
+        if fr.alternative:
+            step = fr.alternative
+            L.append(f"**Different first step (not equivalent, {step['status']})**")
+            L.append("")
+            if step["status"] != "rejected":
+                L.append(_code(step["sql"]))
+                L.append("")
+            L.extend([step["reason"], ""])
         if fr.fix:
             fx = fr.fix
-            if fx.get("status") == "verified":
+            if fx.get("scope") == "locks-only":
+                L.append("**Lock comparison only. This rewrite still overwrites data.**")
+            elif fx.get("status") == "verified":
                 L.append(f"**Safe rewrite, proven on the twin:** {fx['summary']}.")
             elif fx.get("status") == "partial":
                 L.append(f"**Rewrite (equivalent, still over budget):** {fx.get('reason', '')}.")

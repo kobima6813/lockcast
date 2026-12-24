@@ -262,6 +262,9 @@ class MigrationRunner:
         prev_locks: set[tuple] = set()
         tx_new: set[int] = set()         # relations created inside the current transaction
         waited_total = 0.0
+        # A RENAME keeps the OID. Attribute its lock and later activity in
+        # this file to the profiled name, so the planner loads the real target.
+        original: dict[int, tuple] | None = None
 
         def begin(sql="BEGIN"):
             nonlocal in_tx, cur_group, prev_locks, tx_new
@@ -284,8 +287,10 @@ class MigrationRunner:
                 r.skipped = True
                 continue
             if st.parse_error:
-                # let the server give the authoritative error message
-                pass
+                # Never submit a damaged fragment (e.g. text after NUL removal).
+                r.error, r.sqlstate = "cannot parse SQL: " + st.parse_error, "42601"
+                failed = True
+                continue
             if st.tx == "begin":
                 if in_tx:
                     r.skipped = True      # runner already opened the transaction
@@ -354,6 +359,11 @@ class MigrationRunner:
             r.wal_bytes = int(scalar(conn, "SELECT pg_wal_lsn_diff(%s, %s)", (lsn1, lsn0)) or 0)
             cat = dict(cat0)
             cat.update(cat1)
+            if original is None:
+                original = cat0
+            for oid in original.keys() & cat.keys():
+                if original[oid][:2] != cat[oid][:2]:
+                    cat[oid] = original[oid][:2] + cat[oid][2:]
             for oid, e in cat1.items():
                 if oid not in cat0:
                     r.created.append(name_of(e))

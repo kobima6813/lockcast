@@ -7,6 +7,8 @@ import time
 from dataclasses import asdict, dataclass, field
 
 import psycopg
+from pglast import ast
+from pglast.visitors import Visitor
 
 from . import __version__
 from .model import (Episode, Ladder, StmtForecast, attach_queue_forecast, build_episodes, forecast_statements,
@@ -15,6 +17,7 @@ from .pgconn import is_connection_loss, connect, fetchall
 from .runner import MigrationRunner, RunResult, resolve_tx_mode
 from .sqlsplit import Statement, declared_tx_mode, split_statements
 from .clock import CLOCK
+from .safety import Risk
 from .twin import TwinBuilder, TwinPlan, plan_twin, seed_rows, session_settings
 
 DATA_ERRORS = ("22", "23")      # data exception, integrity constraint violation
@@ -69,6 +72,8 @@ class Options:
     m2_max_growth: float = 10.0              # v0.10.6 (F3): M2 replaces the ladder only up to this production/twin row growth
     max_rehearsal_bytes: int = 4 << 30       # v0.10.6 (F2): full-size rehearsal budget is sized by the touched tables, up to this
     integrity_min: float = 0.98              # v0.10.6 (F1): requested twin rows below this share -> verdict unverified
+    raw_sql: bool = False                     # disable migration runner conventions on direct input
+    strict_updates: bool = False              # keep the conservative developer UPDATE policy
 
 
 @dataclass
@@ -105,6 +110,9 @@ class FileReport:
     fix: dict | None = None
     verdict_strict: str | None = None          # v0.10.6 (F4): verdict judged by the upper end of every range (secondary)
     integrity: dict | None = None              # v0.10.6 (F1): {table: [got, wanted]} for twin tables below integrity_min
+    lock_verdict: str | None = None           # result before the independent safety review
+    risks: list[Risk] = field(default_factory=list)
+    alternative: dict | None = None          # different intent, separate from a verified lock rewrite
 
 
 @dataclass
@@ -125,13 +133,48 @@ class CheckReport:
         return asdict(self)
 
 
-def make_units(files: list[tuple[str, str]], tx_mode: str) -> list[Unit]:
+def make_units(files: list[tuple[str, str]], tx_mode: str, *, raw: bool = False) -> list[Unit]:
     units = []
     for path, sql in files:
-        sts = split_statements(sql)
+        sts = split_statements(sql, raw=raw)
         units.append(Unit(path=path, sql=sql, statements=sts,
-                          tx_mode=resolve_tx_mode(sts, tx_mode, declared_tx_mode(sql))))
+                          tx_mode=resolve_tx_mode(sts, tx_mode, None if raw else declared_tx_mode(sql))))
     return units
+
+
+def _discovery_targets(units: list[Unit], results: list[RunResult]) -> set[str]:
+    """Direct agent targets plus relations accessed indirectly, e.g. by a trigger."""
+    targets: set[str] = set()
+
+    class References(Visitor):
+        def visit_RangeVar(self, ancestors, node):
+            targets.add(f"{node.schemaname or 'public'}.{node.relname}")
+
+    def add_name(parts):
+        targets.add(f"{parts[-2].sval if len(parts) > 1 else 'public'}.{parts[-1].sval}")
+
+    # Locks can be missed for very short autocommitted commands. DROP and
+    # COMMENT store the table name as a list of identifiers, not a RangeVar.
+    for unit in units:
+        for st in unit.statements:
+            node = st.node
+            if isinstance(node, ast.DropStmt) and node.removeType.name == "OBJECT_TABLE":
+                for name in node.objects:
+                    add_name(name)
+            elif isinstance(node, ast.CommentStmt):
+                if node.objtype.name == "OBJECT_TABLE":
+                    add_name(node.object)
+                elif node.objtype.name in ("OBJECT_COLUMN", "OBJECT_TABCONSTRAINT"):
+                    add_name(node.object[:-1])
+            elif node is not None:
+                References()(node)
+    for res in results:
+        for r in res.stmts:
+            targets.update(lo.table for lo in r.locks)
+            targets.update(r.tuples)
+            targets.update(r.dropped)
+            targets.update(r.rewrote)
+    return targets
 
 
 class Engine:
@@ -241,6 +284,11 @@ class Engine:
                 res = MigrationRunner(dsn, settings=settings, observe=observe).run(u.statements, u.tx_mode)
                 results.append(res)
                 failed = res.failed
+            if self.opt.raw_sql and self._seed and self._seed.warnings:
+                # Re-evaluate on every clone. A later run or a proposed
+                # alternative may touch more tables than the dry run did.
+                notes = self._seed.discovery_warnings(self.builder.profile, _discovery_targets(units, results))
+                self.warnings.extend(f"twin: {w}" for w in notes if f"twin: {w}" not in self.warnings)
             if after is not None:
                 after(dsn, results)
             self._note_read_latency(name)
@@ -283,7 +331,8 @@ class Engine:
             ready = self.builder.is_built(seed_rows(self.profile))
             self.log("seed twin (every table, a few rows): " + ("cached" if ready else "building"))
             self._seed = self.builder.build(seed_rows(self.profile), "seed")
-            self.warnings.extend(f"twin: {w}" for w in self._seed.warnings)
+            if not self.opt.raw_sql:
+                self.warnings.extend(f"twin: {w}" for w in self._seed.warnings)
         return self._seed
 
     def measure(self, units: list[Unit], after_top=None) -> dict:
@@ -778,7 +827,7 @@ class Engine:
             what = {"read+write": "reads and writes", "write": "writes", "row-write": "writes to locked rows"}[ep.blocks]
             if judged > budget:
                 if ep.blocks == "row-write":
-                    msg = (f"{ep.table}: {ep.rows_fraction:.0%} of rows ({_n(ep.rows_locked)}) stay row-locked for about "
+                    msg = (f"{ep.table}: an estimated {ep.rows_fraction:.0%} of rows ({_n(ep.rows_locked)}) stay row-locked for about "
                            f"{_dur(ep.seconds)} (range {_dur(ep.lo)} to {_dur(ep.hi)}); UPDATE and DELETE on those rows wait. "
                            f"Budget {_dur(budget)}.")
                 else:
@@ -912,7 +961,13 @@ class Engine:
         if m.get("full") and m["full"].get("twin") is not None:
             tws.append(m["full"]["twin"])
         for tw in tws:
+            if self.opt.raw_sql:
+                # Every measured size, including a full rehearsal, must
+                # be clean. Only all-table discovery gets scoped above.
+                self.warnings.extend(f"twin: {w}" for w in tw.warnings if f"twin: {w}" not in self.warnings)
             if self._twin_counts(tw) is None:
+                if self.opt.raw_sql:
+                    raise RuntimeError("could not verify agent twin row counts")
                 continue
             for k, (g, w) in integrity_shortfall(tw, self.opt.integrity_min).items():
                 if k not in short or g / max(w, 1) < short[k][0] / max(short[k][1], 1):
@@ -972,7 +1027,19 @@ class Engine:
 
     def check(self, files: list[tuple[str, str]]) -> CheckReport:
         t0 = time.time()
-        units = make_units(files, self.opt.tx_mode)
+        units = make_units(files, self.opt.tx_mode, raw=self.opt.raw_sql)
+        from .assessment import assess, outside_clone, rehearse_step
+        if any(outside_clone(st) for u in units for st in u.statements):
+            # Running only part of an ordered batch would give misleading evidence.
+            from . import notwin
+            report = notwin.check(self.profile, files, self.opt.tx_mode)
+            msg = "The batch contains COPY or a cluster command. No migration SQL ran. Only static checks are shown."
+            report.warnings.insert(0, msg)
+            for r in report.files:
+                r.verdict = r.verdict_strict = worst_verdict([r.verdict, "unverified"])
+                r.findings.append(Finding("danger", "outside-clone", msg))
+            report.verdict = report.verdict_strict = worst_verdict(r.verdict for r in report.files)
+            return report
         self.adopt_intent([u.statements for u in units])
         self.warnings.extend(self.builder.check_server())
         try:
@@ -1032,11 +1099,15 @@ class Engine:
                                               f"(reference probe {', '.join(offs)} of baseline) even after waiting; the "
                                               f"forecast may be inflated. Re-run on a quiet host."))
             self._integrity_gate(reports, m)
-            for r in reports:
+            for u, r in zip(units, reports):
+                assess(u, r, self.profile, developer=not self.opt.raw_sql and len(units) == 1,
+                       strict_updates=self.opt.strict_updates)
                 r.verdict_strict = self._strict_verdict(r)
             if self.opt.fix:
                 from .rewrite import attach_fixes
                 attach_fixes(self, units, reports, m)
+                if len(reports) == 1:
+                    rehearse_step(self, reports[0])
         finally:
             self.builder.cleanup(keep_twins=self.opt.keep)
             if self._pacer is not None:
@@ -1070,7 +1141,7 @@ class Engine:
                                     "server_version": self.profile.get("server_version"),
                                     "database_bytes": self.profile.get("database_bytes"),
                                     "has_workload": bool(self.profile.get("workload"))},
-                           warnings=self.warnings, elapsed_s=time.time() - t0, policy=asdict(self.opt.policy),
+                           warnings=self.warnings, elapsed_s=time.time() - t0, policy={k: v for k, v in vars(self.opt.policy).items() if k != "profile"},
                            clock=CLOCK, speed_factor=self.opt.speed_factor,
                            verdict_strict=worst_verdict([r.verdict_strict or r.verdict for r in reports]))
 

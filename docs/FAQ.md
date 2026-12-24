@@ -1,11 +1,20 @@
 # FAQ
 
 **Does lockcast connect to my production database?**
-Only `lockcast profile` does, with catalog and statistics queries in a read-only session, no rows. The host-speed
+`lockcast profile` reads catalogs and planner statistics in a read-only session. The optional
+developer `check --probe-dsn` also contacts a database and can run read-only work probes.
+Agent commands use the local profile and scratch server. An operator can enable
+[read-only schema verification](AGENT_GATE.md#live-schema-check) on a fixed source.
+When it is disabled, an offline approval cannot rule out schema drift. The host-speed
 sample on production is a CPU `SELECT`; temp-table probes run on the twin, or on production only with
 `--temp-table-probes`. `check` runs on a scratch Postgres. See [../SECURITY.md](../SECURITY.md).
 
-**How accurate is it?**
+**Will the agent stop a deletion?**
+
+`lockcast mcp` and `lockcast gate` return a blocking decision, with a tested staging step when
+available. Enforcement depends on the caller owning the only write path. See [agent setup](AGENT_GATE.md).
+
+**How accurate were the historical lock forecasts?**
 On a preregistered test of 87 migrations from 12 open-source projects: it flagged 45 of 45 migrations that stalled for 1 s
 or more and 2 of 42 safe ones. The test ran on scaled copies, not production, and the 1 s threshold is a choice. Read
 [BENCHMARK.md](BENCHMARK.md) including the caveats before you rely on it.
@@ -40,7 +49,7 @@ benchmark taken when you ran `profile` with the matching probe on the twin host 
 sequential-scan and update probes), and with `--probe-dsn` it measures the CPU ratio again at check time.
 
 **What does it not do?**
-It is not a guarantee. It does not check that a migration is compatible with the running application, it does not see
+It is not a guarantee. It flags table and column renames for compatibility review. It cannot check running application code or see
 traffic you did not sample, and it assumes writes are not disk-bound. See the README, "What it does not do".
 
 **What is free and what is paid?**

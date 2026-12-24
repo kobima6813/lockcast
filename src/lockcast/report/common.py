@@ -24,6 +24,15 @@ def headline(fr) -> str:
     """One sentence that says what happens if this file is run as it is."""
     if fr.verdict == "fails":
         return f"will not complete: {fr.error}"
+    if getattr(fr, "risks", None):
+        if any(r.category == "data-loss" for r in fr.risks):
+            return "possible data loss regardless of lock duration. Review the flagged statements"
+        if any(r.category not in ("application-compatibility", "update-advisory") for r in fr.risks):
+            return "data safety could not be established. Review the flagged statements"
+        if fr.verdict == "safe" and any(r.category == "update-advisory" for r in fr.risks):
+            return "within the lock budget. Review UPDATE targets and values before deployment"
+        if fr.verdict == "safe":
+            return "within the lock budget. Review application compatibility before renaming"
     worst = [e for e in fr.episodes if e.seconds > 0]
     if fr.verdict == "dangerous" and worst:
         e = max(worst, key=lambda x: x.seconds + (x.wait["p90"] if x.wait else 0))
