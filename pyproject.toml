@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "lockcast"
-version = "0.11.5"
+version = "0.12.0"
 description = "Forecast how long a Postgres migration will make production wait, before it runs."
 readme = "README.md"
 authors = [{ name = "Yackov Mozgori" }]
@@ -19,6 +19,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
+agent = ["mcp>=1.29,<2"]
 test = ["pytest>=7", "cryptography>=41"]
 
 [project.scripts]
@@ -29,7 +30,7 @@ packages = ["src/lockcast"]
 
 [tool.hatch.build.targets.sdist]
 # an explicit list: the working tree also holds benchmark data, database directories and virtualenvs
-include = ["/src", "/tests", "/docs", "/tools", "/examples", "/action.yml", "/README.md", "/LICENSE",
+include = ["/src", "/tests", "/repro", "/docs", "/tools", "/examples", "/action.yml", "/README.md", "/LICENSE",
            "/LICENSE-COMMERCIAL.md", "/CHANGELOG.md", "/SECURITY.md", "/pyproject.toml"]
 exclude = ["__pycache__", "*.pyc"]
 

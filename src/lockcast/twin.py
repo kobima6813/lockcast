@@ -197,6 +197,40 @@ def seed_rows(profile: dict) -> dict[str, int]:
     return {k: int(min(max(t["rows"], 0), SEED_ROWS)) for k, t in profile["tables"].items() if loadable(t)}
 
 
+def _hash_parent(table: dict) -> str | None:
+    # pg_get_expr(relpartbound) is canonical, including on quoted identifiers.
+    bound = table.get("partition_bound") or ""
+    if table.get("is_partition") and bound.lower().startswith("for values with (modulus "):
+        return table.get("partition_of")
+    return None
+
+
+def _hash_redistributions(tables: dict, want: dict[str, int], got: dict[str, int],
+                          routed: set[str]) -> set[str]:
+    """Identify seed counts explained by PostgreSQL routing within one hash family.
+
+    Each requested insert must have gone through the parent, and every row
+    must still be present across its leaves. A surplus under another parent
+    cannot cancel a shortfall. Leave mixed or incomplete families unclassified.
+    """
+    parents = {_hash_parent(tables[k]) for k in routed}
+    families: dict[str, list[str]] = {}
+    for key, table in tables.items():
+        parent = table.get("partition_of")
+        if parent and parent in parents:
+            families.setdefault(parent, []).append(key)
+    explained: set[str] = set()
+    for parent, leaves in families.items():
+        if tables.get(parent, {}).get("kind") != "p" or len(leaves) < 2:
+            continue
+        if any(_hash_parent(tables[k]) != parent or not loadable(tables[k]) or k not in got
+               or (want.get(k, 0) and k not in routed) for k in leaves):
+            continue
+        if sum(got[k] for k in leaves) == sum(want.get(k, 0) for k in leaves):
+            explained.update(leaves)
+    return explained
+
+
 @dataclass
 class BuiltTwin:
     dbname: str
@@ -206,6 +240,37 @@ class BuiltTwin:
     warnings: list[str]
     seconds: float
     got: dict[str, int] | None = None     # v0.10.6: rows actually present per requested table (twin integrity)
+    # Warning positions linked at the source to failed partition bounds
+    # or row counts fully explained by those failures and hash routing.
+    # Absence of metadata always leaves a warning in force.
+    bound_warnings: dict[int, list[str]] = field(default_factory=dict)
+
+    def discovery_warnings(self, profile: dict, touched: set[str]) -> list[str]:
+        """Scope only the all-table discovery pass, never a measured twin.
+
+        Keep a partition warning for every member of a referenced partition
+        tree, including a tree that supplies keys to a referenced table.
+        """
+        if not self.bound_warnings:
+            return self.warnings
+        tables = profile["tables"]
+        children: dict[str, list[str]] = {}
+        for name, tab in tables.items():
+            if tab.get("partition_of"):
+                children.setdefault(tab["partition_of"], []).append(name)
+        needed: set[str] = set()
+        pending = list(touched)
+        while pending:
+            name = pending.pop()
+            if name in needed or name not in tables:
+                continue
+            needed.add(name)
+            pending.extend(fk_parents(profile, name))
+            pending.extend(children.get(name, []))
+            if tables[name].get("partition_of"):
+                pending.append(tables[name]["partition_of"])
+        return [w for i, w in enumerate(self.warnings)
+                if not self.bound_warnings.get(i) or not needed.isdisjoint(self.bound_warnings[i])]
 
 
 INTEGRITY_MIN = 0.98    # v0.10.6: a requested table holding fewer rows than this share makes the forecast unverified
@@ -576,7 +641,8 @@ class TwinBuilder:
         for k, v in meta.get("pads", {}).items():
             self.pads.setdefault(k, v)
         return BuiltTwin(dbname=name, rows=meta["rows"], bytes=meta["bytes"], table_bytes=meta["table_bytes"],
-                         warnings=meta.get("warnings", []), seconds=0.0, got=meta.get("got"))
+                         warnings=meta.get("warnings", []), seconds=0.0, got=meta.get("got"),
+                         bound_warnings={int(i): v for i, v in meta.get("bound_warnings", {}).items()})
 
     def build(self, rows: dict[str, int], label: str) -> BuiltTwin:
         rows = complete_fk_rows(self.profile, rows)
@@ -607,6 +673,7 @@ class TwinBuilder:
         self._mark(name)
         self.templates.add(name)
         warnings: list[str] = []
+        bound_warnings: dict[int, list[str]] = {}
         conn = connect(self.dsn, autocommit=True, dbname=name, app="lockcast-build")
         try:
             conn.execute("SET synchronous_commit = off")
@@ -616,7 +683,8 @@ class TwinBuilder:
             conn.execute("RESET search_path")
             for stmt in split_statements(HELPERS):
                 conn.execute(stmt.sql)
-            dropped_checks = self._load(conn, rows, warnings)
+            routed: set[str] = set()
+            dropped_checks = self._load(conn, rows, warnings, bound_warnings, routed)
             conn.execute(DROP_HELPERS)
             self._apply_ddl(conn, self.profile["schema"]["post_data"], "post-data", warnings, fatal=False)
             conn.execute("RESET search_path")
@@ -636,6 +704,17 @@ class TwinBuilder:
             got = count_requested(conn, rows)
             if not rows_match(got, rows):
                 off = {k: (got.get(k, 0), n) for k, n in rows.items() if not rows_match({k: got.get(k, 0)}, {k: n})}
+                explained = {name for names in bound_warnings.values() for name in names}
+                if label == "seed" and routed:
+                    # complete_fk_rows omits zero-row leaves. PostgreSQL may
+                    # route some of their siblings' rows there regardless.
+                    tables = self.profile["tables"]
+                    parents = {_hash_parent(tables[k]) for k in routed}
+                    extra = {k: 0 for k, t in tables.items() if k not in got and _hash_parent(t) in parents}
+                    counts = {**got, **count_requested(conn, extra)}
+                    explained.update(_hash_redistributions(tables, rows, counts, routed))
+                if off.keys() <= explained:
+                    bound_warnings[len(warnings)] = list(off)
                 warnings.append(f"twin row counts off by more than {ROW_COUNT_TOL:.0%}: {off}")
             total = int(scalar(conn, "SELECT pg_database_size(current_database())"))
             tb = {f"{ns}.{rel}": int(b) for ns, rel, b in fetchall(conn, """
@@ -646,9 +725,10 @@ class TwinBuilder:
         finally:
             conn.close()
         built = BuiltTwin(dbname=name, rows={k: n for k, n in rows.items()}, bytes=total, table_bytes=tb,
-                          warnings=warnings, seconds=time.time() - t0, got={k: int(v) for k, v in got.items()})
+                          warnings=warnings, seconds=time.time() - t0, got={k: int(v) for k, v in got.items()},
+                          bound_warnings=bound_warnings)
         meta = {"lockcast_twin": 1, "rows": built.rows, "bytes": total, "table_bytes": tb, "warnings": warnings,
-                "got": built.got,
+                "got": built.got, "bound_warnings": bound_warnings,
                 "pads": {k: v for k, v in self.pads.items() if rows.get(k)},
                 "owner": make_mark(self.shared_names)}
         a.execute(f"COMMENT ON DATABASE {quote_ident(name)} IS %s" % _lit(json.dumps(meta)))
@@ -764,7 +844,8 @@ class TwinBuilder:
         conn.execute("DROP TABLE IF EXISTS _lockcast.pilot")
         self.pads[key] = pad
 
-    def _load(self, conn, rows: dict[str, int], warnings: list[str]) -> list[tuple[str, str, str]]:
+    def _load(self, conn, rows: dict[str, int], warnings: list[str],
+              bound_warnings: dict[int, list[str]], routed: set[str]) -> list[tuple[str, str, str]]:
         tables = self.profile["tables"]
         self._unsupported = {}
         synths = self._synths(rows)
@@ -781,18 +862,29 @@ class TwinBuilder:
                 warnings.append(f"{key}: left empty, {self._unsupported.get(key, 'cannot synthesize rows')}")
                 continue
             target = None
-            bound = t.get("partition_bound") or ""
-            if t.get("is_partition") and "WITH (modulus" in bound and t.get("partition_of") in tables:
+            selected = t.get("_lc_seed_parent")
+            directed = None
+            if selected and selected == t.get("partition_of") and selected in tables:
+                from .partition_seed import leaf_insert
+                directed = leaf_insert(conn, sy, tables[selected])
+            parent = _hash_parent(t)
+            if parent and parent in tables:
                 # hash partitions: rows cannot be aimed at a leaf, so route them through the parent
-                p = tables[t["partition_of"]]
+                p = tables[parent]
                 target = f'{quote_ident(p["schema"])}.{quote_ident(p["name"])}'
                 base = hash_parents.get(target, 0)
                 hash_parents[target] = base + sy.n
             for attempt in range(6):
                 try:
-                    if target:
+                    if directed is not None:
+                        written = conn.execute(directed).rowcount
+                        if written != rows[key]:
+                            warnings.append(f"{key}: inserted {written} of {rows[key]} planned synthetic rows")
+                    elif target:
                         base = hash_parents[target] - sy.n
-                        conn.execute(sy.insert_sql(1 + base, sy.n + base, target=target))
+                        cursor = conn.execute(sy.insert_sql(1 + base, sy.n + base, target=target))
+                        if cursor.rowcount == rows[key]:
+                            routed.add(key)
                     else:
                         conn.execute(sy.insert_sql())
                     break
@@ -804,6 +896,11 @@ class TwinBuilder:
                                                 WHERE conrelid = %s::regclass AND conname = %s AND contype = 'c'""",
                                        (sy.qname, cname))
                     if not row:
+                        # A named CHECK failure, another table or an unknown
+                        # parent is never classified as a local partition miss.
+                        if (not target and not cname and t.get("is_partition") and t.get("partition_of") in tables
+                                and (exc.diag.schema_name, exc.diag.table_name) == (t["schema"], t["name"])):
+                            bound_warnings[len(warnings)] = [key]
                         warnings.append(f"{key}: left empty, synthetic rows violate {cname or 'a partition bound'}")
                         break
                     conn.execute(f"ALTER TABLE {sy.qname} DROP CONSTRAINT {quote_ident(cname)}")

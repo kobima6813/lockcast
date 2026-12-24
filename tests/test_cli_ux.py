@@ -81,9 +81,9 @@ def _free_port():
         return s.getsockname()[1]
 
 
-def test_refused_connection_message(capsys):
+def test_refused_connection_message(capsys, tmp_path):
     dsn = f"postgresql://u:SECRETPW@127.0.0.1:{_free_port()}/db"
-    assert cli.main(["profile", "--dsn", dsn, "-o", "/tmp/never.json"]) == EXIT_ERROR
+    assert cli.main(["profile", "--dsn", dsn, "-o", str(tmp_path / "never.json")]) == EXIT_ERROR
     err = capsys.readouterr().err
     assert "cannot connect" in err and "SECRETPW" not in err
 

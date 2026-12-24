@@ -1,12 +1,58 @@
 # lockcast
 
-Forecast how long a Postgres migration will make production wait, before it runs.
+Check a Postgres migration for possible data loss and forecast how long it will hold up production.
 
-A linter reads the SQL and tells you a statement is "dangerous". lockcast runs the migration on
-a small twin of your database and tells you what it measured: which tables stall, whether reads
-or only writes wait, for how many seconds at production's size, and from which statement to
-which. Then it writes the safe version of the migration and proves on the twin that it ends in
-the same schema and data with the stall gone.
+## Data review and agent gate · 0.12.0
+
+Use the [operator setup](docs/AGENT_GATE.md#connecting-a-client) for deployments. Every deployment decision must include a verified live schema match. See `python repro/live_matrix.py --via both --partition all` for a local trial.
+
+[התחלה מהירה בעברית](docs/START_HERE_HE.md) · [Agent setup and limits](docs/AGENT_GATE.md)
+
+A fast `DELETE FROM orders;` can empty a shop in milliseconds. lockcast 0.12.0 blocks it even
+under a generous lock budget. It rehearses a different first step on a fresh synthetic
+twin, such as adding a nullable retirement timestamp. The application still needs a
+retention policy, reader changes and an approved set of keys. No rows are retired by that step.
+
+**Upgrade note.** `check` and the GitHub Action now return exit code 1 for statements such as
+`DROP TABLE`, `DROP COLUMN`, `TRUNCATE` and `DELETE` without `WHERE` that 0.11.5 reported as
+safe. Existing CI jobs can start failing. Offline agent mode can still approve a stale
+profile. Real third-party MCP clients, Windows and macOS have not been tested with the
+new interface.
+
+Run the comparison offline from this source tree as a non-root user with Python 3.10+
+and a local PostgreSQL server installation. Put its binaries on PATH or set `PGBIN`.
+
+```sh
+python3 -m venv .venv
+. .venv/bin/activate
+python -m pip install -e '.[agent,test]' pyyaml
+python repro/agent_demo.py
+```
+
+The scripted client makes an actual MCP call. It issues the same request with and
+without the gate against disposable databases. No API key or existing DSN is needed.
+`lockcast gate` also reads SQL from stdin and emits one JSON decision. Neither interface
+applies SQL to production. **Keep production credentials out of the agent's reach.**
+A trusted caller must require approval on its only write path.
+
+For enforced deployment, set `LOCKCAST_SCHEMA_DSN` on the trusted checker and
+run `gate` or `mcp` with `--require-schema-check`. The checker reads schema
+metadata from the configured source. Without a source, decisions show the
+profile time and an explicit warning, and an offline allow is possible.
+Run `python repro/schema_drift.py` to see a previously allowed INSERT blocked
+after a trigger appears. [Operator setup](docs/AGENT_GATE.md#live-schema-check)
+
+Use `python repro/review_matrix.py --partition hash --via mcp` to check reads,
+writes, renames and partition warnings. Choose `none`, `range`, `list` or `hash`
+and `gate` or `mcp`. A rename requires human review in either agent interface.
+Developer `check` warns on renames, ordinary filtered updates and recognized
+initial fills when no other policy fails. `--strict-updates` restores the
+conservative developer UPDATE policy. See the [decision rules](docs/AGENT_GATE.md#what-the-checks-mean).
+
+`lockcast check` still measures lock duration and forecasts which traffic waits.
+The data review is independent of these timings. Equivalent lock rewrites
+and non-equivalent staging suggestions are reported separately. The historical
+benchmark and example below describe the earlier lock-only behavior.
 
 A run of an early build (0.1.0) on a 9.2 GB test database (`bench/cases/addcol_then_backfill_users_tx.sql`):
 
@@ -72,9 +118,9 @@ flagged the `UPDATE` as a policy issue. More examples, in every report format:
 
 | | |
 |---|---|
-| A verdict per migration file | `SAFE`, `DANGEROUS` (with the forecast stall and its range), or `FAILS` (with the error Postgres will give) |
+| A verdict per migration file | `SAFE`, `BORDERLINE`, `UNVERIFIED`, `DANGEROUS` or `FAILS` with separate lock and data evidence |
 | What waits, and for how long | per table: reads and writes, writes only, or writes to row-locked rows; the lock; the statements it spans |
-| A rewrite that is proven, not suggested | generated from the syntax tree, run on the twin, accepted only if schema and data match the original and the stall is inside the budget |
+| Equivalent lock rewrite when available | generated from the syntax tree, run on the twin, accepted only if schema and data match the original and the stall is inside the budget |
 | Things a linter cannot see | a lock held to the end of a transaction while a backfill runs, DDL inside `DO` blocks and functions, row locks from `UPDATE`/`DELETE`, the difference between a 2 thousand row table and a 20 million row one |
 | Reports | terminal, Markdown for a pull request comment and JSON (free); SARIF for code scanning and a self-contained HTML page ([Team](docs/LICENSING.md)) |
 
@@ -92,8 +138,9 @@ flagged the `UPDATE` as a policy issue. More examples, in every report format:
 2. **Twin** (in CI, on a scratch Postgres). Every table gets its schema; only the tables the
    migration touches get rows, generated from the statistics: row count, widths, null fractions,
    distinct counts, physical ordering, foreign keys valid by construction. Bytes per row are
-   calibrated against production. The twin is capped at 2% of production's size (or 2 GB) and is
-   built at three sizes: F, F/2, F/4.
+   calibrated against production. The default sizing target is 2% with a 2 GB budget cap.
+   Small-table floors, schema overhead and near-budget rehearsals can exceed that fraction.
+   Identical sizes are collapsed, leaving up to three ordinary measurement steps.
 3. **Measure**. The migration runs for real on a copy of each twin. After every statement lockcast
    reads `pg_locks` for the locks it holds, the per-table tuple counters for what it read and
    wrote, and `pg_class` for what it rewrote. A second connection samples the locks while it runs.
@@ -103,14 +150,17 @@ flagged the `UPDATE` as a policy issue. More examples, in every report format:
    catalog change and stays constant; a predicate that selects a fixed number of rows is not
    scaled up. A lock is held from the statement that takes it to the end of its transaction, so
    the stall is the sum of the forecasts in between.
-5. **Rewrite and prove**. Dangerous statements are rewritten (list below), the rewrite is measured
+5. **Data review**. The SQL tree, profile types and unexpected writes on the twin can
+   block a fast statement. Each estimate describes the profiled target. A proposed first
+   step changes the intended effect and needs review even after rehearsal.
+6. **Lock rewrites**. Where supported, the rewrite is measured
    the same way, and its end state is compared with the original's: schema catalog by catalog,
    data by per-column digests.
 
 ## Quick start
 
 ```sh
-pip install lockcast
+python -m pip install -e .  # from this source tree
 
 # once, or nightly: where production (or a replica) is reachable
 lockcast profile --dsn "$PROD_DSN" -o lockcast.profile.json
@@ -122,7 +172,7 @@ lockcast check migrations/0042_*.sql \
     --budget 1s
 ```
 
-Exit code 0 is safe, 1 is dangerous, 2 means the migration would fail, 3 is a tool error.
+Default exits are 0 for safe, 1 for dangerous, borderline or unverified, 2 for a parse or migration failure and 3 for a tool error. The existing `check --fail-on` overrides affect exits only. The agent commands have no such override.
 
 `lockcast modes` lists the lock modes. The check report already shows the proven rewrite; `lockcast fix FILE` writes it to a
 file (Team, see [Licensing](#licensing)). `lockcast check ... --no-twin` gives a rough size-only estimate without a scratch
@@ -164,7 +214,7 @@ The action installs `lockcast` from PyPI (`version` pins a release; empty instal
 
 The service container is the scratch twin. Omit `twin-dsn` for a rough no-twin estimate (160 MB/s, errs toward flagging). That estimate is a first look, not a measured forecast. Never pass a production DSN.
 
-It posts one pull request comment and updates that same comment on later runs. The comment is the Markdown report: the verdict (`SAFE`, `DANGEROUS` or `FAILS`), which lock each statement holds, the forecast stall and its range, and the rewrite when the free check produces one. The same report is written to the job summary. `fail-on` is `dangerous` (fail the job), `fails` (fail only when the migration would error) or `never`.
+It posts one pull request comment and updates that same comment on later runs. The comment is the Markdown report: the combined verdict, which lock each statement holds, the forecast stall and its range, and the rewrite when the free check produces one. The same report is written to the job summary. `fail-on` is `dangerous` (fail the job), `fails` (fail only when the migration would error) or `never`.
 
 `license-key` is optional. Pass it from a secret. The action masks it and does not print it. Public repositories run the free check with no key. On a private repository the action needs a Team key; without one it warns, checks nothing and exits 0. A valid key also writes SARIF. Full example: [docs/github-actions.yml](docs/github-actions.yml). This repository runs the action against [docs/examples/ci/create_index_orders.sql](docs/examples/ci/create_index_orders.sql) in [`.github/workflows/action-self-test.yml`](.github/workflows/action-self-test.yml).
 
@@ -309,10 +359,11 @@ synthetic patterns are not production traffic.
 - **Query plans can differ between the twin and production.** When the cost per row changes between
   twin sizes, the slowest is assumed and the range is wide.
 - **Scope.** Developed on Postgres 16 and 17; the preregistered test ran on 17.12 only. The code is written for 13 and later (it uses
-  `pg_stat_io` where it exists, 16 and later); the CI workflow runs the tests on 14, 16 and 17 but has
-  not been run yet. SQL migration files only. Foreign keys that reference a partitioned
-  table and exclusion constraints are not synthesized. Renames and drops that break running
-  application code are a different problem and are not flagged.
+  `pg_stat_io` where it exists, 16 and later). CI runs the tests on PostgreSQL 13 through 17. SQL migration files only. Foreign keys that reference a partitioned
+  table and exclusion constraints are not synthesized. Drops are flagged for potential data loss.
+  Application compatibility after a rename, drop or schema change still needs external review.
+  Offline agent mode can still approve a stale profile. Real third-party MCP clients, Windows and
+  macOS have not been tested with the new interface.
 
 ## What is in the profile
 
@@ -345,14 +396,14 @@ budget = "30s"
 ## Development
 
 ```sh
-pip install -e '.[test]'
+pip install -e '.[test,agent]'
 pytest -q                                   # unit tests, no database needed
 LOCKCAST_TEST_DSN=postgresql://postgres:twin@localhost:5432/postgres pytest -q   # plus end-to-end
 ```
 
 ## Licensing
 
-The core (profile, check, verdict and forecast, text, JSON and Markdown reports, the Action on public repositories) is MIT and free,
+The core (profile, check, gate, MCP adapter, verdict and forecast, text, JSON and Markdown reports, the Action on public repositories) is MIT and free,
 with no limits. A few extras (`fix` as a file, `plan`, `profile --watch`, SARIF and HTML reports, the Action on private
 repositories) are a paid Team tier with an offline-checked key. Details and honest limits: [docs/LICENSING.md](docs/LICENSING.md).
 The Team license is in [LICENSE-COMMERCIAL.md](LICENSE-COMMERCIAL.md) and covers the code in

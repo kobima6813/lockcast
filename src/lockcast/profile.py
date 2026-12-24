@@ -16,10 +16,11 @@ from __future__ import annotations
 
 import datetime as _dt
 import json
+import os
 import re
 import subprocess
 
-from psycopg.conninfo import conninfo_to_dict
+from psycopg.conninfo import conninfo_to_dict, make_conninfo
 
 from . import __version__
 from .pgconn import connect, fetchall, scalar
@@ -288,42 +289,24 @@ def _redact(col: dict, rows: float, mode: str) -> None:
         st["redacted"] = False
 
 
-def json_shapes(conn, t: dict, col: str, max_rows: int = 20000, top: int = 4, max_keys: int = 20) -> dict | None:
-    """v7: value-free shape of a JSON column: the most common top-level key sets, and per key its JSON type,
-    mean value width and distinct share in a page sample. Keys are schema-like; no value is kept."""
-    from .sqlsplit import quote_ident
-    rel = f"{quote_ident(t['schema'])}.{quote_ident(t['name'])}"
-    qc = quote_ident(col)
-    pct = min(100.0, max(0.01, 100.0 * 4.0 * max_rows / max(float(t["rows"]), 1.0)))
-    base = (f"WITH s AS (SELECT {qc}::jsonb AS v FROM {rel} TABLESAMPLE SYSTEM ({pct:.4f}) REPEATABLE (7) "
-            f"WHERE {qc} IS NOT NULL LIMIT {max_rows}), "
-            "o AS (SELECT v, (SELECT string_agg(k, ',' ORDER BY k) FROM jsonb_object_keys(v) k) AS sig "
-            "FROM s WHERE jsonb_typeof(v) = 'object') ")
-    total = scalar(conn, base + "SELECT count(*) FROM s")
-    if not total:
-        return None
-    sigs = fetchall(conn, base + f"SELECT coalesce(sig, ''), count(*) FROM o GROUP BY 1 ORDER BY 2 DESC LIMIT {top}")
-    if not sigs:
-        return None
-    rows = fetchall(conn, base + "SELECT coalesce(o.sig, ''), k, mode() WITHIN GROUP (ORDER BY jsonb_typeof(o.v -> k)), "
-                    "avg(octet_length(o.v ->> k)), count(DISTINCT o.v ->> k), count(*) FROM o, jsonb_object_keys(o.v) k "
-                    "WHERE coalesce(o.sig, '') = ANY(%s) GROUP BY 1, 2", ([sg for sg, _ in sigs],))
-    shapes = []
-    for sg, n in sigs:
-        keys = [{"k": k, "type": typ, "w": float(w or 0), "d": int(d), "n": int(nn)}
-                for sig2, k, typ, w, d, nn in rows if sig2 == sg][:max_keys]
-        shapes.append({"share": n / total, "n": int(n), "keys": sorted(keys, key=lambda x: x["k"])})
-    return {"sampled": int(total), "shapes": shapes}
-
-
-def dump_schema(dsn: str, section: str, pg_dump: str = "pg_dump", timeout: int = 600) -> str:
+def dump_schema(dsn: str, section: str, pg_dump: str = "pg_dump", timeout: int = 600, *, snapshot: str | None = None) -> str:
     params = conninfo_to_dict(dsn)
-    env_dsn = " ".join(f"{k}={v}" for k, v in params.items())
+    env = dict(os.environ)
+    # Keep secrets out of pg_dump's process arguments. libpq can also use a passfile.
+    env.pop("LOCKCAST_SCHEMA_DSN", None)
+    env.pop("LOCKCAST_TWIN_DSN", None)
+    if "sslpassword" in params:
+        raise ValueError("Store sslpassword in an operator-only libpq service file to keep it out of pg_dump arguments.")
+    if "password" in params:
+        env["PGPASSWORD"] = params.pop("password")
+    env_dsn = make_conninfo(**params)
     cmd = [pg_dump, "--schema-only", "--no-owner", "--no-privileges", "--no-comments", "--no-publications",
            "--no-subscriptions", "--no-security-labels", "--no-tablespaces", "--lock-wait-timeout=5000",
            f"--section={section}", "-d", env_dsn]
+    if snapshot is not None:
+        cmd.extend(["--no-password", f"--snapshot={snapshot}"])
     try:
-        res = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
+        res = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout, env=env)
     except FileNotFoundError:
         raise RuntimeError(f"pg_dump was not found ('{pg_dump}'). Install the PostgreSQL client tools (postgresql-client) "
                            f"or pass --pg-dump /path/to/pg_dump") from None
@@ -444,16 +427,8 @@ def collect(dsn: str, redact: str = "auto", watch_seconds: float = 0.0, watch_in
                 continue
             _redact(c, t["rows"], redact)
     prof["tables"] = tables
-    if redact != "all":
-        say("reading JSON key shapes (keys, value widths and types only; no values kept)")
-        for t in tables.values():
-            for c in t["columns"]:
-                if c["typname"] in ("json", "jsonb") and t["kind"] in ("r", "p", "m") and (t["rows"] or 0) > 0:
-                    try:
-                        c["stats"]["json_shapes"] = json_shapes(conn, t, c["name"])
-                    except Exception:            # noqa: BLE001 - optional detail, never fatal
-                        pass
-
+    # No TABLESAMPLE on JSON columns. Existing profiles with json_shapes
+    # remain readable by synth, but collection never scans application rows.
     if schema_pre is None or schema_post is None:
         say("dumping schema DDL (pg_dump --schema-only)")
         schema_pre = dump_schema(dsn, "pre-data", pg_dump)

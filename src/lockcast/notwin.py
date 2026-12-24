@@ -7,7 +7,8 @@ import time
 from pglast import ast, parse_sql
 
 from . import __version__
-from .engine import CheckReport, FileReport, Finding, make_units
+from .engine import CheckReport, FileReport, Finding, make_units, worst_verdict
+from .assessment import assess
 from .model import Episode, StmtForecast
 from .policy import budget_seconds, is_dangerous
 
@@ -47,7 +48,6 @@ _REL = re.compile(
     r"""(?:ALTER\s+TABLE|CREATE\s+(?:UNIQUE\s+)?INDEX(?:\s+CONCURRENTLY)?(?:\s+IF\s+NOT\s+EXISTS)?\s+\S+\s+ON|REINDEX\s+(?:TABLE|INDEX)|CLUSTER|VACUUM(?:\s+FULL)?|LOCK\s+TABLE|UPDATE|DELETE\s+FROM|TRUNCATE|REFRESH\s+MATERIALIZED\s+VIEW|DROP\s+TABLE)\s+(?:ONLY\s+)?(?:"?(\w+)"?\.)?"?(\w+)"?""",
     re.I,
 )
-_CREATE_TABLE = re.compile(r"CREATE\s+TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?(?:(\w+)\.)?(\w+)", re.I)
 
 
 def _rv(rv) -> str | None:
@@ -85,13 +85,6 @@ def _ast_relations(node) -> list[str] | None:
     return None
 
 
-def _created(sql: str) -> str | None:
-    m = _CREATE_TABLE.search(sql)
-    if not m:
-        return None
-    return f"{m.group(1) or 'public'}.{m.group(2)}"
-
-
 def _is_blocking(sql: str) -> tuple[bool, str]:
     u = sql.upper()
     if re.search(r"CREATE\s+(?:UNIQUE\s+)?INDEX\s+CONCURRENTLY", u) or "NOT VALID" in u:
@@ -107,7 +100,7 @@ def _is_blocking(sql: str) -> tuple[bool, str]:
     return False, "AccessShareLock"
 
 
-def check(profile: dict, files: list[tuple[str, str]], tx_mode: str = "auto") -> CheckReport:
+def check(profile: dict, files: list[tuple[str, str]], tx_mode: str = "auto", *, strict_updates: bool = False) -> CheckReport:
     t0 = time.time()
     units = make_units(files, tx_mode)
     tables = profile.get("tables") or {}
@@ -122,14 +115,14 @@ def check(profile: dict, files: list[tuple[str, str]], tx_mode: str = "auto") ->
         in_tx = False
         for st in u.statements:
             if syntax_error is None and st.parse_error:
-                syntax_error = f"line {st.line}: syntax error, Postgres would reject this statement ({st.parse_error})"
+                syntax_error = f"line {st.line}: syntax error or unsupported SQL ({st.parse_error})"
             if syntax_error is None:
                 try:
                     parse_sql(st.sql)
                 except Exception as exc:      # noqa: BLE001  pglast.ParseError and friends
                     syntax_error = f"line {st.line}: syntax error, Postgres would reject this statement ({str(exc).splitlines()[0]})"
-            created = _created(st.sql)
-            if created:
+            created = _rv(st.node.relation) if isinstance(st.node, ast.CreateStmt) else None
+            if created and created not in tables:
                 new_tables.add(created)
             rels = _ast_relations(st.node) if st.node is not None else None
             if rels is None:
@@ -158,6 +151,7 @@ def check(profile: dict, files: list[tuple[str, str]], tx_mode: str = "auto") ->
                                f"line {st.line} was not judged")
                         if msg not in warnings:
                             warnings.append(msg)
+                        findings.append(Finding("danger", "missing-table", msg, st.line, rel))
                         continue
                     sec = _pages(t) / max(rate, 1.0)
                     # catalog-only ALTER (ADD COLUMN constant, RLS, replica identity) is cheap
@@ -187,7 +181,7 @@ def check(profile: dict, files: list[tuple[str, str]], tx_mode: str = "auto") ->
                              seconds=sec, lo=sec * 0.5, hi=sec * 2.0, twin_seconds=0.0)
                 episodes.append(ep)
                 worst = max(worst, sec)
-        verdict = "safe"
+        verdict = "unverified" if findings else "safe"
         for ep in episodes:
             budget = budget_seconds(profile, ep.table, ep.blocks)
             if is_dangerous(ep.seconds, profile, ep.table, ep.blocks):
@@ -203,13 +197,9 @@ def check(profile: dict, files: list[tuple[str, str]], tx_mode: str = "auto") ->
         if syntax_error:
             rep.verdict, rep.error, rep.error_kind = "fails", syntax_error, "certain"
             rep.findings.append(Finding("danger", "fails", syntax_error, 0))
+        assess(u, rep, profile, developer=len(units) == 1, strict_updates=strict_updates)
         reports.append(rep)
-    verdict = "safe"
-    for r in reports:
-        if r.verdict == "dangerous" and verdict != "fails":
-            verdict = "dangerous"
-        if r.verdict == "fails":
-            verdict = "fails"
+    verdict = worst_verdict(r.verdict for r in reports)
     return CheckReport(
         version=__version__, files=reports, verdict=verdict,
         twin={"bytes": 0, "share_of_production": 0.0, "steps": [], "notes": ["no-twin"]},

@@ -39,7 +39,7 @@ def render_text(report, color: bool = False) -> str:
             L.append("  Stalls in production")
             for e in sorted(eps, key=lambda x: -x.seconds):
                 span = f"statement {e.first_stmt}" if e.first_stmt == e.last_stmt else f"statements {e.first_stmt}-{e.last_stmt}"
-                extra = f", {e.rows_fraction:.0%} of rows locked" if e.blocks == "row-write" else f", {mode(e.mode)}"
+                extra = f", {e.rows_fraction:.0%} of rows locked (estimate)" if e.blocks == "row-write" else f", {mode(e.mode)}"
                 wait = f"  + queue wait p90 {dur(e.wait['p90'])}" if e.wait and e.wait["p90"] > 0 else ""
                 L.append(f"    {e.table:<24} {BLOCKS_WORD[e.blocks]:<22} {dur(e.seconds):>9}  "
                          f"({dur(e.lo)} to {dur(e.hi)})  {span}{extra}{wait}")
@@ -48,10 +48,19 @@ def render_text(report, color: bool = False) -> str:
             for f in fr.findings:
                 where = f"line {f.line}: " if f.line else ""
                 L.append(f"  {MARK[f.level]} {where}{f.message}")
+        if fr.alternative:
+            step = fr.alternative
+            L.append("")
+            L.append(f"  Different first step (not equivalent, {step['status']})")
+            if step["status"] != "rejected":
+                L.append("      " + step["sql"])
+            L.append("  " + step["reason"])
         if fr.fix:
             fx = fr.fix
             L.append("")
-            if fx.get("status") == "verified":
+            if fx.get("scope") == "locks-only":
+                L.append("  Lock comparison only. This rewrite still overwrites data.")
+            elif fx.get("status") == "verified":
                 L.append("  " + paint("Safe rewrite, proven on the twin: ", "32;1") + fx["summary"])
             elif fx.get("status") == "partial":
                 L.append("  Rewrite (equivalent, but still over budget): " + fx.get("reason", ""))

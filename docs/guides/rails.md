@@ -20,7 +20,7 @@ There is no built-in converter. Two ways that work:
    write the changing statements by hand for simple migrations.
 
 Rails wraps each migration in a transaction on PostgreSQL unless you call `disable_ddl_transaction!`; lockcast's
-default (`--tx file`) matches that. If the SQL file you give lockcast contains the text `disable_ddl_transaction!` (for example in a comment), or the line
+default (`--tx file`) matches that. If the SQL file you give lockcast contains `disable_ddl_transaction!` in a standalone SQL line comment, or the line
 `-- lockcast: no-transaction`, it treats the statements as running on their own.
 
 ## How the Part D benchmark did it

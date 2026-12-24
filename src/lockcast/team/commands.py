@@ -18,6 +18,9 @@ def fix(a) -> int:
     report = cli._run_check(a, cli.collect_files([a.file]))
     fr = report.files[0]
     fx = fr.fix or {}
+    if fr.risks:
+        print("lockcast: data safety needs review. Run lockcast check for the findings.", file=sys.stderr)
+        return cli.EXIT_DANGEROUS
     if fr.verdict == "safe":
         print("lockcast: the migration is inside the budget as written; nothing to rewrite", file=sys.stderr)
         return cli.EXIT_SAFE

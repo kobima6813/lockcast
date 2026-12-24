@@ -1,11 +1,13 @@
 """Split a migration file into statements and classify them.
 
-Splitting uses Postgres's own scanner (through pglast), so semicolons inside strings,
-comments and dollar-quoted bodies are handled the way the server handles them.
+Parse the complete SQL first. Only use lexical recovery for diagnostics if parsing
+fails, since pglast's scanner-based splitter can silently drop unknown commands.
 """
 from __future__ import annotations
 
 import re
+from bisect import bisect_right
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
 
 import pglast
@@ -14,24 +16,24 @@ from pglast.enums import TransactionStmtKind
 
 # Markers used by popular migration runners to separate the "up" part from the "down" part.
 _UP_MARKERS = [
-    re.compile(r"^\s*--\s*\+goose\s+Up\b", re.I | re.M),
-    re.compile(r"^\s*--\s*migrate:up\b", re.I | re.M),
-    re.compile(r"^\s*--\s*\+migrate\s+Up\b", re.I | re.M),
+    re.compile(r"^[ \t]*--[ \t]*\+goose[ \t]+Up\b", re.I | re.M),
+    re.compile(r"^[ \t]*--[ \t]*migrate:up\b", re.I | re.M),
+    re.compile(r"^[ \t]*--[ \t]*\+migrate[ \t]+Up\b", re.I | re.M),
 ]
 _DOWN_MARKERS = [
-    re.compile(r"^\s*--\s*\+goose\s+Down\b", re.I | re.M),
-    re.compile(r"^\s*--\s*migrate:down\b", re.I | re.M),
-    re.compile(r"^\s*--\s*\+migrate\s+Down\b", re.I | re.M),
+    re.compile(r"^[ \t]*--[ \t]*\+goose[ \t]+Down\b", re.I | re.M),
+    re.compile(r"^[ \t]*--[ \t]*migrate:down\b", re.I | re.M),
+    re.compile(r"^[ \t]*--[ \t]*\+migrate[ \t]+Down\b", re.I | re.M),
 ]
 _NO_TX_MARKERS = [
-    re.compile(r"^[ \t]*--\s*\+goose\s+NO\s+TRANSACTION", re.I | re.M),
-    re.compile(r"^[ \t]*--\s*migrate:up\s+transaction:false", re.I | re.M),
-    re.compile(r"^[ \t]*--\s*\+migrate\s+Up\s+notransaction", re.I | re.M),
-    re.compile(r"^[ \t]*--\s*lockcast:\s*no-transaction", re.I | re.M),
-    re.compile(r"^[ \t]*--\s*atlas:txmode\s+none", re.I | re.M),
+    re.compile(r"^[ \t]*--[ \t]*\+goose[ \t]+NO\s+TRANSACTION", re.I | re.M),
+    re.compile(r"^[ \t]*--[ \t]*migrate:up\s+transaction:false", re.I | re.M),
+    re.compile(r"^[ \t]*--[ \t]*\+migrate[ \t]+Up\s+notransaction", re.I | re.M),
+    re.compile(r"^[ \t]*--[ \t]*lockcast:\s*no-transaction", re.I | re.M),
+    re.compile(r"^[ \t]*--[ \t]*atlas:txmode\s+none", re.I | re.M),
     re.compile(r"disable_ddl_transaction!", re.I),
 ]
-_FILE_TX_MARKERS = [re.compile(r"^[ \t]*--\s*lockcast:\s*transaction", re.I | re.M)]
+_FILE_TX_MARKERS = [re.compile(r"^[ \t]*--[ \t]*lockcast:\s*transaction", re.I | re.M)]
 
 _TX_BEGIN = {TransactionStmtKind.TRANS_STMT_BEGIN, TransactionStmtKind.TRANS_STMT_START}
 _TX_END = {
@@ -60,51 +62,82 @@ class Statement:
         return s if len(s) <= 110 else s[:107] + "..."
 
 
+_SPACE = " \t\v\f\r\n"
+_LINE_BREAK = re.compile(r"\r\n?|\n")
+# pg_dump's guard lines and a small set of inert migration boilerplate.
+# Do not discard arbitrary psql directives (e.g. \i or \gexec).
+_PSQL_META = re.compile(
+    r"^([ \t]*\\)(?:(?:un)?restrict[ \t]+[A-Za-z0-9]+[ \t]*"
+    r"|set[ \t]+ON_ERROR_STOP[ \t]+(?:on|true|1)[ \t]*"
+    r"|echo(?:[ \t][\w .,:-]*)?)\r?$", re.M
+)
+
+
+def _directive_tokens(sql: str):
+    # A pg_dump guard key may begin with a digit, e.g. 2abc is a scanner error.
+    # Mask directive arguments at equal width. A backslash inside a literal or
+    # comment will still belong to that token, never an ASCII_92 command token.
+    masked = _PSQL_META.sub(lambda m: m.group(1).ljust(len(m.group())), sql)
+    try:
+        return pglast.scan(masked)
+    except Exception:
+        return []  # leave the SQL intact so normal parsing reports the error
+
+
+def _comment_lines(sql: str) -> Iterator[tuple[int, str]]:
+    """Only standalone SQL comments can be runner directives, never body text."""
+    for t in _directive_tokens(sql):
+        if t.name == "SQL_COMMENT":
+            start = sql.rfind("\n", 0, t.start) + 1
+            if not sql[start:t.start].strip(" \t"):
+                yield start, sql[start:t.end + 1]
+
+
 def extract_up(sql: str) -> str:
-    """Return only the "up" section when the file carries goose/dbmate/sql-migrate markers."""
-    start = None
-    for rx in _UP_MARKERS:
-        m = rx.search(sql)
-        if m and (start is None or m.start() < start):
-            start = m.start()
-    if start is None:
+    """Honor one matching goose/dbmate/sql-migrate section, preserving line numbers."""
+    if not any(rx.search(sql) for rx in _UP_MARKERS):
         return sql
-    end = len(sql)
-    for rx in _DOWN_MARKERS:
-        m = rx.search(sql, start)
-        if m and m.start() < end:
-            end = m.start()
-    # keep line numbers stable: blank out what precedes and follows instead of cutting it
-    head = re.sub(r"[^\n]", "", sql[:start])
-    tail = re.sub(r"[^\n]", "", sql[end:])
-    return head + sql[start:end] + tail
+    runner = None
+    for start, line in _comment_lines(sql):
+        if runner is None:
+            runner = next((i for i, rx in enumerate(_UP_MARKERS) if rx.match(line)), None)
+        elif _DOWN_MARKERS[runner].match(line):
+            # Anything executable before Up is still checked. It must not disappear
+            # just because a marker appears later in the file.
+            return sql[:start] + "\n" * sql.count("\n", start)
+    return sql
 
 
 def declared_tx_mode(sql: str) -> str | None:
-    """"none" / "file" when the file itself says how its runner wraps it, else None."""
-    if any(rx.search(sql) for rx in _NO_TX_MARKERS):
-        return "none"
-    if any(rx.search(sql) for rx in _FILE_TX_MARKERS):
-        return "file"
-    return None
+    """Read an explicit transaction mode from standalone migration comments."""
+    if not any(rx.search(sql) for rx in _NO_TX_MARKERS + _FILE_TX_MARKERS):
+        return None
+    mode = None
+    for _, line in _comment_lines(sql):
+        if any(rx.search(line) for rx in _NO_TX_MARKERS):
+            return "none"
+        if any(rx.search(line) for rx in _FILE_TX_MARKERS):
+            mode = "file"
+    return mode
 
 
 def _strip_psql_meta(sql: str) -> str:
-    # psql backslash commands are not SQL; blank them, keeping line numbers
-    out = []
-    for ln in sql.split("\n"):
-        out.append("" if ln.lstrip().startswith("\\") else ln)
-    return "\n".join(out)
+    if not _PSQL_META.search(sql):
+        return sql
+    slashes = {t.start for t in _directive_tokens(sql) if t.name == "ASCII_92"}
+    return _PSQL_META.sub(lambda m: "" if m.end(1) - 1 in slashes else m.group(), sql)
 
 
 def _first_token_offset(text: str) -> int:
+    # Older pglast releases include leading comments in RawStmt.stmt_location.
+    # Only strip Postgres whitespace. Unicode spaces can be part of identifiers.
     i, n = 0, len(text)
     while i < n:
-        if text[i].isspace():
+        if text[i] in _SPACE:
             i += 1
         elif text.startswith("--", i):
-            j = text.find("\n", i)
-            i = n if j < 0 else j + 1
+            br = _LINE_BREAK.search(text, i)
+            i = br.end() if br else n
         elif text.startswith("/*", i):
             depth, i = 1, i + 2
             while i < n and depth:
@@ -155,44 +188,80 @@ def _no_tx(node) -> bool:
     return False
 
 
-def split_statements(sql: str) -> list[Statement]:
-    sql = _strip_psql_meta(extract_up(sql.lstrip("\ufeff")))   # a UTF-8 byte order mark is not SQL
-    if "\x00" in sql:
-        # the Postgres scanner is a C string reader: it would silently drop everything after the NUL byte
-        at = sql.index("\x00")
-        text = sql.strip().replace("\x00", "")
-        return [Statement(index=1, sql=text, line=sql.count("\n", 0, at) + 1, kind="Unknown",
-                          parse_error="the file contains a NUL byte (is it a binary file or UTF-16 text?)")]
+def _statement(index: int, line: int, text: str, node) -> Statement:
+    st = Statement(index=index, sql=text, line=line, kind=type(node).__name__, node=node)
+    if isinstance(node, ast.TransactionStmt):
+        if node.kind in _TX_BEGIN:
+            st.tx = "begin"
+        elif node.kind in _TX_END:
+            st.tx = "end"
+    st.no_tx = _no_tx(node)
+    return st
+
+
+def _line_numbers(sql: str) -> Callable[[int], int]:
+    # A schema dump can have thousands of statements. Index newlines once.
+    starts = [m.end() for m in _LINE_BREAK.finditer(sql)]
+    return lambda pos: 1 + bisect_right(starts, pos)
+
+
+def _invalid(sql: str, exc: Exception) -> Statement:
+    at = exc.args[1] if len(exc.args) > 1 and isinstance(exc.args[1], int) else 0
+    msg = str(exc).split("\n")[0] or "SQL could not be parsed"
+    return Statement(1, sql.strip(_SPACE), _line_numbers(sql)(at), "Unknown", parse_error=msg)
+
+
+def _recover(sql: str, error: Exception) -> list[Statement]:
+    """Retain malformed segments and neighboring statements for diagnostics.
+
+    Use the scanner's actual semicolon tokens, not its guess at statement starts.
+    A failed whole-input parse must never turn into an empty or successful file.
+    """
     try:
-        slices = pglast.split(sql, with_parser=False, only_slices=True)
-    except Exception as exc:  # scanner error: unterminated string, dollar quote or comment
-        # Postgres would reject the whole file, so hand it on as one statement that carries the error. Every caller
-        # already reports a statement with parse_error as "fails" for that file, and the other files still get checked.
-        text = sql.strip()
-        msg = str(exc).split("\n")[0] or "unterminated quoted text"
-        return [Statement(index=1, sql=text, line=1, kind="Unknown", parse_error=f"cannot split SQL: {msg}")] if text else []
+        ends = [t.start for t in pglast.scan(sql) if t.name == "ASCII_59"]
+    except Exception:  # unterminated string, comment, etc. No reliable boundaries.
+        return [_invalid(sql, error)]
     out: list[Statement] = []
-    for sl in slices:
-        raw = sql[sl]
-        off = _first_token_offset(raw)
-        text = raw[off:].strip()
+    line_at = _line_numbers(sql)
+    start = 0
+    for end in [*ends, len(sql)]:
+        at = start + _first_token_offset(sql[start:end])
+        text = sql[at:end].rstrip(_SPACE)
+        start = end + 1
         if not text:
             continue
-        line = sql.count("\n", 0, sl.start + off) + 1
-        st = Statement(index=len(out) + 1, sql=text, line=line, kind="Unknown")
+        index, line = len(out) + 1, line_at(at)
         try:
-            node = parse_sql(text)[0].stmt
-            st.node = node
-            st.kind = type(node).__name__
-            if isinstance(node, ast.TransactionStmt):
-                if node.kind in _TX_BEGIN:
-                    st.tx = "begin"
-                elif node.kind in _TX_END:
-                    st.tx = "end"
-            st.no_tx = _no_tx(node)
+            (parsed,) = parse_sql(text)
+            out.append(_statement(index, line, text, parsed.stmt))
         except Exception as exc:
-            st.parse_error = str(exc).split("\n")[0]
-        out.append(st)
+            bad = _invalid(text, exc)
+            bad.index, bad.line = index, line
+            out.append(bad)
+    return out if any(st.parse_error for st in out) else [_invalid(sql, error)]
+
+
+def split_statements(sql: str, *, raw: bool = False) -> list[Statement]:
+    """Parse migration SQL. Use raw=True for direct input without runner conventions."""
+    if "\x00" in sql:
+        # The Postgres scanner uses C strings and would lose everything after NUL.
+        return [Statement(1, sql.replace("\x00", ""), _line_numbers(sql)(sql.index("\x00")), "Unknown",
+                          parse_error="the file contains a NUL byte (is it a binary file or UTF-16 text?)")]
+    if not raw:
+        sql = _strip_psql_meta(extract_up(sql.lstrip("\ufeff")))
+    try:
+        parsed = parse_sql(sql)
+    except Exception as exc:
+        return _recover(sql, exc)
+    out: list[Statement] = []
+    line_at = _line_numbers(sql)
+    for index, part in enumerate(parsed, 1):
+        start = part.stmt_location or 0
+        end = start + part.stmt_len if part.stmt_len else len(sql)
+        start += _first_token_offset(sql[start:end])
+        if start >= end or (end != len(sql) and sql[end:end + 1] != ";"):
+            return [_invalid(sql, ValueError("inconsistent SQL statement boundaries"))]
+        out.append(_statement(index, line_at(start), sql[start:end].rstrip(_SPACE), part.stmt))
     return out
 
 

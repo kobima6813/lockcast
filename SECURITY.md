@@ -36,6 +36,30 @@ and touches no table. Do not give a DSN with write access.
 lockcast sends nothing to any server of ours. There is no telemetry and no account. The Team license check is done
 offline against a signed key (see [docs/LICENSING.md](docs/LICENSING.md)).
 
+## Agent boundary
+
+`lockcast gate` and the stdio `check_migration` tool perform preflight only. The operator fixes
+the profile, budget, transaction mode and scratch DSN at startup. Treat the profile as trusted
+executable input because its schema runs on the twin. Keep it outside agent-writable paths.
+Use a disposable, isolated server with a dedicated non-superuser role with CREATEDB. Restrict
+resources, server-side code, secrets, mounts and outbound connections. A SQL allowlist cannot
+sandbox user-defined casts, triggers or extensions in that schema. Run trusted developer
+`check` jobs separately since that interface accepts a much broader SQL dialect.
+
+For deployments use `--require-schema-check` with a fixed `LOCKCAST_SCHEMA_DSN`
+on a separate trusted checker. Grant the observer only the read privileges needed for
+schema snapshots. Store credentials in a private passfile or service file. Anyone able to
+run commands as this user may be able to read them. Pin a trusted pg_dump executable
+and protect the checker environment. The source receives only fixed metadata operations.
+Only the scratch server receives proposed SQL. Require a verified match, serialize DDL
+and recheck immediately before deployment. An offline allow has no freshness guarantee.
+
+The agent must lack independent database credentials, alternate write tools and the ability to
+change the decision service or deployment job. Require a fresh decision on the exact SQL inside
+that job. Treat tool errors, timeouts, absent or malformed decisions and hash mismatches as
+blocks. The returned digest identifies the input. It provides no authentication. The demo
+shows this separation of responsibilities locally. See [the protocol](docs/AGENT_GATE.md).
+
 ## What to do on your side
 
 - Use a role with only the `pg_monitor`-style read permissions the profile needs, not a superuser.

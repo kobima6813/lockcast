@@ -93,6 +93,11 @@ def extract_sql(path: str, text: str | None = None) -> tuple[str, str]:
         text = Path(path).read_bytes().decode("utf-8-sig", errors="replace")
     tagged = _comment_runner(text)
     lower = path.lower()
+    # Raw SQL must never fall through to a language regex: words like
+    # execute("...") in a comment or function could hide the rest of the file.
+    if lower.endswith(".sql") or path == "<stdin>":
+        runner = tagged or ("prisma" if from_prisma(text, path) else "flyway" if from_flyway(text, path) else "sql")
+        return text, runner
     # Prefer an explicit tag, then path heuristics, then language extractors.
     order = []
     if tagged in ("django",):

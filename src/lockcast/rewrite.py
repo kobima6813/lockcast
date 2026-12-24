@@ -385,6 +385,14 @@ def _batched(dml_sql: str, node, table_sql: str, pk: str, batch: int) -> str | N
     else:
         n2.whereClause = rng
     body = _deparse(n2)
+    # pglast 6 prints an extra pair of parentheses around the generated
+    # upper bound. Normalize only our complete range at the end of the SQL.
+    # The original assignments and predicate may contain similar literals.
+    end = ")" if node.whereClause is not None else ""
+    suffix = _deparse(rng) + end
+    upper = " < (_lc_lo + _lc_step)" + end
+    if suffix.endswith(upper) and body.endswith(suffix):
+        body = body.removesuffix(upper) + " < _lc_lo + _lc_step" + end
     return (
         "DO $lockcast$\n"
         "DECLARE\n"
@@ -884,6 +892,11 @@ def attach_fixes(engine, units, reports, m) -> None:
     for ui, (u, rep) in enumerate(zip(units, reports)):
         if rep.verdict not in ("dangerous", "borderline"):
             continue
+        # A lock rewrite preserves the original effect, including any loss.
+        # Keep legacy scoped backfill comparisons solely as timing evidence.
+        if rep.risks and (engine.opt.raw_sql or rep.lock_verdict not in ("dangerous", "borderline")
+                          or any(r.code != "scoped-update" for r in rep.risks)):
+            continue
         over = {f.table for f in rep.findings if f.code == "blocks" and f.table}
         dml_tables = {ep.table for ep in rep.episodes if ep.table in over} | {
             ep.table for ep in rep.episodes if ep.blocks == "read+write" and ep.table in over}
@@ -914,6 +927,9 @@ def attach_fixes(engine, units, reports, m) -> None:
                      pg_version=engine.builder.version or 160000, dml_tables=dml_tables,
                      batch=_budget_batch(engine, rep))
         fix: dict = {"status": "none", "manual": rw.manual, "notes": rw.notes}
+        if rep.risks:
+            fix["scope"] = "locks-only"
+            fix["notes"] = [*rw.notes, "This preserves the overwrite. Data safety still needs review."]
         held_across = any(ep.first_stmt != ep.last_stmt and ep.blocks != "row-write" for ep in rep.episodes)
         if not rw.changed and u.tx_mode == "file" and held_across:
             # nothing to restructure, but the lock is only long because the whole file is one
@@ -955,6 +971,8 @@ def attach_fixes(engine, units, reports, m) -> None:
             engine.adopt_intent([x.statements for x in prefix_units] + [u.statements, sts])
             m2 = engine.measure(prefix_units + [fu], after_top=lambda d, r: grab(d, r, "top_fix"))
             frep = engine.judge(prefix_units + [fu], m2)[-1]
+            if engine.opt.raw_sql:
+                engine._integrity_gate([frep], m2)
             top = m2["twins"][0].dbname if m2["twins"] else engine.seed().dbname
             settings = []
             engine._run_units(top, prefix_units + [u], settings, after=lambda d, r: grab(d, r, "top_orig"), observe=False)

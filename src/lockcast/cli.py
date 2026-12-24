@@ -135,6 +135,7 @@ def build_parser() -> argparse.ArgumentParser:
     c.add_argument("--budget", type=parse_duration, help="optional production-second cap; default is 100 blocked queries")
     c.add_argument("--read-budget", type=parse_duration)
     c.add_argument("--write-budget", type=parse_duration)
+    c.add_argument("--strict-updates", action="store_true", help="block reviewed UPDATEs using the conservative developer UPDATE policy")
     c.add_argument("--strict", action="store_true", help="judge by the upper end of the forecast range")
     c.add_argument("--tx", choices=["auto", "file", "statement"], default=None,
                    help="how your migration tool wraps a file: one transaction (file) or none (statement)")
@@ -157,6 +158,20 @@ def build_parser() -> argparse.ArgumentParser:
     c.add_argument("--experimental-unique-order", action="store_true", help="EXPERIMENTAL, unvalidated: build unique text keys on the twin in production's key order (raises unique-index forecasts by about 10-25%%); off by default, not part of the Part D tested model")
     c.add_argument("--prefix", default="lockcast", help="name prefix of the scratch databases")
     c.add_argument("-q", "--quiet", action="store_true")
+
+    for name, description in (("gate", "check raw SQL from stdin and return one agent decision as JSON"),
+                              ("mcp", "serve check_migration over MCP stdio (install the agent extra)")):
+        g = sub.add_parser(name, help=description)
+        g.add_argument("--profile", default=os.environ.get("LOCKCAST_PROFILE"), help="trusted profile JSON")
+        g.add_argument("--twin-dsn", default=os.environ.get("LOCKCAST_TWIN_DSN"),
+                       help="required isolated scratch PostgreSQL server, never production")
+        g.add_argument("--schema-dsn", default=os.environ.get("LOCKCAST_SCHEMA_DSN"),
+                       help="operator-only, read-only source for schema comparison. Prefer LOCKCAST_SCHEMA_DSN with a passfile")
+        g.add_argument("--require-schema-check", action="store_true",
+                       help="block if no live schema connection is configured")
+        g.add_argument("--pg-dump", default="pg_dump", help="path to the same pg_dump used for the profile")
+        g.add_argument("--budget", type=parse_duration, help="stall cap, judged at the upper end of the forecast")
+        g.add_argument("--tx", choices=["auto", "file", "statement"], default="auto")
 
     f = sub.add_parser("fix", help="print the safe rewrite of one migration, proven on the twin")
     f.add_argument("file")
@@ -275,7 +290,7 @@ def _options(a, cfg: dict):
     if getattr(a, "write_budget", None) is not None:
         pol.max_write_block_s = a.write_budget
     pol.strict = bool(getattr(a, "strict", False) or cfg.get("strict", False))
-    opt = Options(policy=pol)
+    opt = Options(policy=pol, strict_updates=bool(getattr(a, "strict_updates", False)))
     opt.tx_mode = getattr(a, "tx", None) or cfg.get("tx", "auto")
     # `or` would treat a deliberate 0 as "missing" and silently restore the default
     def _pick(*vals, default):
@@ -367,7 +382,8 @@ def _run_check(a, files, fmt_default="text"):
     if no_twin:
         from . import notwin
         say("no-twin mode (pass --twin-dsn for a measured forecast)")
-        return notwin.check(prof, files, tx_mode=getattr(a, "tx", None) or cfg.get("tx", "auto"))
+        return notwin.check(prof, files, tx_mode=getattr(a, "tx", None) or cfg.get("tx", "auto"),
+                            strict_updates=bool(getattr(a, "strict_updates", False)))
     eng = Engine(prof, twin_dsn, _options(a, cfg), log=say)
     return eng.check(files)
 
@@ -407,6 +423,52 @@ def cmd_check(a) -> int:
     if report.verdict in ("dangerous", "borderline", "unverified"):
         return EXIT_DANGEROUS if a.fail_on == "dangerous" else EXIT_SAFE
     return EXIT_SAFE
+
+
+def cmd_agent(a) -> int:
+    import json
+    from .gate import Gate, MAX_BYTES, stop
+    from .profile import load
+
+    from .schema_check import SchemaReview
+
+    profile = None
+    try:
+        if not a.profile:
+            raise ValueError
+        profile = load(a.profile)
+        if not a.twin_dsn:
+            raise ValueError
+        gate = Gate(profile, a.twin_dsn, a.budget, a.tx, schema_dsn=a.schema_dsn,
+                    require_schema_check=a.require_schema_check, pg_dump=a.pg_dump)
+    except (ValueError, OSError):
+        result = stop("Configure a trusted --profile, an isolated --twin-dsn and a valid budget.")
+        if a.cmd == "mcp":
+            print("lockcast: " + result["next_step"], file=sys.stderr)
+            return EXIT_ERROR
+    else:
+        if a.cmd == "mcp":
+            from .mcp_server import serve
+            try:
+                serve(gate)
+            except ImportError:
+                print("lockcast: install the agent extra with python -m pip install '.[agent]'", file=sys.stderr)
+                return EXIT_ERROR
+            return EXIT_SAFE
+        try:
+            # Preserve CRLF exactly for the proposal digest and the SQL parser.
+            if hasattr(sys.stdin, "buffer"):
+                result = gate(sys.stdin.buffer.read(MAX_BYTES + 1).decode("utf-8"))
+            else:
+                result = gate(sys.stdin.read(MAX_BYTES + 1))
+        except UnicodeError:
+            result = stop("Submit complete UTF-8 SQL.", "unverified")
+    if profile is not None and "schema_check" not in result:
+        SchemaReview(profile, a.schema_dsn, a.require_schema_check, a.pg_dump).annotate(result)
+    print(json.dumps(result, ensure_ascii=False, allow_nan=False))
+    if result["decision"] == "allow":
+        return EXIT_SAFE
+    return {"fails": EXIT_FAILS, "error": EXIT_ERROR}.get(result["verdict"], EXIT_DANGEROUS)
 
 
 def cmd_fix(a) -> int:
@@ -585,7 +647,12 @@ def main(argv=None) -> int:
 
 def _dispatch(a) -> int:
     try:
-        return {"profile": cmd_profile, "check": cmd_check, "fix": cmd_fix, "plan": cmd_plan, "modes": cmd_modes, "license": cmd_license, "tune": cmd_tune, "cleanup": cmd_cleanup}[a.cmd](a)
+        commands = {
+            "gate": cmd_agent, "mcp": cmd_agent, "profile": cmd_profile, "check": cmd_check,
+            "fix": cmd_fix, "plan": cmd_plan, "modes": cmd_modes, "license": cmd_license,
+            "tune": cmd_tune, "cleanup": cmd_cleanup,
+        }
+        return commands[a.cmd](a)
     except SystemExit:
         raise
     except KeyboardInterrupt:
